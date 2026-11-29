@@ -96,6 +96,27 @@ export interface SdkRouteOptions {
     request: FastifyRequest,
     body: { appToken?: string }
   ) => Promise<InstallMatchScope | null> | InstallMatchScope | null;
+
+  /**
+   * Called once for each in-app event `POST /api/sdk/v1/event` stores, after
+   * the row is written and before the response is sent; never for a repeat of
+   * an event already stored. Lets a deployment act on the stored row, for
+   * example to flag or enrich it. It runs on the request path, so keep it
+   * quick. A throw is logged and ignored: the SDK's response is the same
+   * whatever the hook does.
+   */
+  onEventRecorded?: (event: RecordedEvent) => Promise<void> | void;
+}
+
+/** An in-app event as `POST /api/sdk/v1/event` stored it. */
+export interface RecordedEvent {
+  /** The stored row's id (`in_app_events.id`). */
+  eventId: string;
+  installId: string;
+  eventName: string;
+  eventData: Record<string, unknown>;
+  /** ISO 8601, as stored in `event_timestamp`. */
+  eventTimestamp: string;
 }
 
 /**
@@ -485,6 +506,20 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
       }
 
       const eventId = eventResult.rows[0].id;
+
+      if (options.onEventRecorded) {
+        try {
+          await options.onEventRecorded({
+            eventId,
+            installId: body.installId,
+            eventName: body.eventName,
+            eventData: body.eventData || {},
+            eventTimestamp,
+          });
+        } catch (error) {
+          fastify.log.warn({ err: error, eventId }, 'onEventRecorded failed');
+        }
+      }
 
       fastify.log.info({
         eventId,

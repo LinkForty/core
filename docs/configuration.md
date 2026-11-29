@@ -77,6 +77,20 @@ interface SdkRouteOptions {
   // throws is logged and treated as null.
   resolveInstallScope?: (request, body: { appToken?: string }) =>
     Promise<{ organizationId?: string } | null> | { organizationId?: string } | null;
+
+  // Called once for each in-app event POST /api/sdk/v1/event stores, after
+  // the row is written and before the SDK gets its response; never for a
+  // repeat of an event already stored. Use it to act on the stored row (flag
+  // it, enrich it, queue work). It runs on the request path, so keep it
+  // quick. A hook that throws is logged and ignored: the response is the same
+  // whatever it does.
+  onEventRecorded?: (event: {
+    eventId: string;        // in_app_events.id
+    installId: string;
+    eventName: string;
+    eventData: Record<string, unknown>;
+    eventTimestamp: string; // ISO 8601, as stored
+  }) => Promise<void> | void;
 }
 ```
 
