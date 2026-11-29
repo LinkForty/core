@@ -1,3 +1,7 @@
+## 1.47.0 (2026-11-29)
+
+* feat(sdk): onEventRecorded option, called for each stored in-app event (#107) ([017e049](https://github.com/LinkForty/core/commit/017e049)), closes [#107](https://github.com/LinkForty/core/issues/107)
+
 ## 1.46.0 (2026-11-20)
 
 * feat(clicks): record whether a click opened an installed app (click_events.opened_app) (#106) ([e60d956](https://github.com/LinkForty/core/commit/e60d956)), closes [#106](https://github.com/LinkForty/core/issues/106)
