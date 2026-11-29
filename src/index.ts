@@ -138,5 +138,5 @@ export * from './lib/event-emitter.js';
 export * from './lib/scanner-detection.js';
 export * from './types/index.js';
 export type { RedirectRouteOptions } from './routes/redirect.js';
-export type { SdkRouteOptions } from './routes/sdk.js';
+export type { SdkRouteOptions, RecordedEvent } from './routes/sdk.js';
 export { redirectRoutes, linkRoutes, analyticsRoutes, sdkRoutes, webhookRoutes, templateRoutes, qrRoutes, previewRoutes, debugRoutes, wellKnownRoutes, healthRoutes } from './routes/index.js';
