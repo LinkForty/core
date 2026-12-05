@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { classifyBot, edgeBotSignal, isSdkRequest } from './bot-detection.js';
+import { classifyBot, edgeBotSignal, isForgedIosUserAgent, isSdkRequest } from './bot-detection.js';
 
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 
@@ -40,6 +40,71 @@ describe('classifyBot', () => {
   it('handles a missing/empty user-agent', () => {
     expect(classifyBot(undefined, 'GET')).toEqual({ isBot: false, reason: null });
     expect(classifyBot('', 'GET').isBot).toBe(false);
+  });
+
+  it('flags a forged iOS user agent, but not for SDK requests', () => {
+    expect(classifyBot(FORGED_IOS, 'GET')).toEqual({ isBot: true, reason: 'forged_ua' });
+    expect(classifyBot(FORGED_IOS, 'GET', undefined, true)).toEqual({ isBot: false, reason: null });
+    expect(classifyBot(IOS_SAFARI, 'GET')).toEqual({ isBot: false, reason: null });
+  });
+});
+
+const FORGED_IOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 15_3_1 like Mac OS X) AppleWebKit/567.3.16 (KHTML, like Gecko) Version/15.3 Mobile/15E148 Snapchat/11.16.0.29 (like Safari/567.3, panda)';
+const IOS_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+const iosUa = (os: string, webkit: string) =>
+  `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/${webkit} (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1`;
+
+describe('isForgedIosUserAgent', () => {
+  it('flags iOS 12+ with a WebKit older than any real iOS browser sends', () => {
+    expect(isForgedIosUserAgent(FORGED_IOS)).toBe(true);
+    expect(isForgedIosUserAgent(iosUa('18_0', '604.1.38'))).toBe(true);
+    expect(isForgedIosUserAgent(iosUa('12_0', '500.1.30'))).toBe(true);
+    expect(
+      isForgedIosUserAgent(
+        'Mozilla/5.0 (iPad; CPU OS 16_0 like Mac OS X) AppleWebKit/588.3.16 (KHTML, like Gecko) Mobile/15E148'
+      )
+    ).toBe(true);
+  });
+
+  it('does not flag real iOS browsers', () => {
+    expect(isForgedIosUserAgent(IOS_SAFARI)).toBe(false);
+    expect(
+      isForgedIosUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Snapchat/12.53.0.40 (like Safari/8616.1.27.11.3, panda)'
+      )
+    ).toBe(false);
+    expect(
+      isForgedIosUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/123.0.6312.52 Mobile/15E148 Safari/604.1'
+      )
+    ).toBe(false);
+  });
+
+  it('treats any newer WebKit as genuine', () => {
+    expect(isForgedIosUserAgent(iosUa('18_0', '605.1.16'))).toBe(false);
+    expect(isForgedIosUserAgent(iosUa('18_0', '606.1.1'))).toBe(false);
+    expect(isForgedIosUserAgent(iosUa('26_0', '700.0.0'))).toBe(false);
+  });
+
+  it('leaves iOS before 12 alone, where WebKit 604 and older were real', () => {
+    expect(isForgedIosUserAgent(iosUa('11_2', '604.4.7'))).toBe(false);
+    expect(isForgedIosUserAgent(iosUa('10_3', '602.1.50'))).toBe(false);
+  });
+
+  it('does not match non-iOS or incomplete user agents', () => {
+    expect(isForgedIosUserAgent(undefined)).toBe(false);
+    expect(isForgedIosUserAgent('')).toBe(false);
+    // iPadOS in desktop mode
+    expect(
+      isForgedIosUserAgent(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15'
+      )
+    ).toBe(false);
+    expect(isForgedIosUserAgent(CHROME)).toBe(false);
+    expect(isForgedIosUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Mobile/15E148')).toBe(false);
+    expect(isForgedIosUserAgent('Mozilla/5.0 (iPhone) AppleWebKit/500.1 (KHTML, like Gecko)')).toBe(false);
   });
 });
 
