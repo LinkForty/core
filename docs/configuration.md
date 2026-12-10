@@ -68,6 +68,18 @@ interface RedirectRouteOptions {
     Promise<NotFoundResolution | null> | NotFoundResolution | null;
 }
 
+interface PreviewRouteOptions {
+  // `/{shortCode}/preview` answers a browser on a code with no active link the
+  // way the redirect does, with the not-found page; other clients keep the
+  // plain-text 404.
+  // Same meaning as RedirectRouteOptions; pass the same values to both. The
+  // hook is called with reason "unknown". previewRoutes isn't registered by
+  // createServer(); a host registers it with fastify.register(previewRoutes, options).
+  notFoundDefaults?: NotFoundSettings;
+  notFound?: (request, context: { reason, link, scope }) =>
+    Promise<NotFoundResolution | null> | NotFoundResolution | null;
+}
+
 interface SdkRouteOptions {
   // Narrow the clicks an install can be attributed to. A server shared by
   // several apps resolves the installing app (from the SDK's `appToken`, say)
