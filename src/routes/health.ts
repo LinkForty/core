@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { db } from '../lib/database.js';
+import { withDeadline } from '../lib/redis-deadline.js';
 
 /**
  * Health endpoints.
@@ -40,14 +41,10 @@ export async function healthRoutes(fastify: FastifyInstance) {
     }
 
     if (fastify.redis) {
-      try {
-        await fastify.redis.ping();
-        checks.redis = 'ok';
-      } catch {
-        // Redis is an optional cache with database fallback, so a failure here
-        // is degraded, not unready — it must not flip the overall status.
-        checks.redis = 'error';
-      }
+      // Redis is an optional cache with database fallback, so a failure here
+      // is degraded, not unready — it must not flip the overall status.
+      const ping = await withDeadline(() => fastify.redis.ping());
+      checks.redis = ping.ok ? 'ok' : 'error';
     }
 
     const ready = checks.database === 'ok';
