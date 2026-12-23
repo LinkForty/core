@@ -39,8 +39,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch src/index.ts",
-    "migrate": "tsx src/scripts/migrate.ts",
+    "dev": "tsx watch examples/dev-server.ts",
+    "migrate": "tsx -r dotenv/config src/scripts/migrate.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
