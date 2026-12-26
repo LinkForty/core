@@ -147,8 +147,10 @@ start();
 
 ### JavaScript Example
 
+Save this as an `.mjs` file, for example `server.mjs`, and run it with `node server.mjs`:
+
 ```javascript
-const { createServer } = require('@linkforty/core');
+import { createServer } from '@linkforty/core';
 
 async function start() {
   const server = await createServer({
