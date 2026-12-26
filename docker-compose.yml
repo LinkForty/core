@@ -82,7 +82,7 @@ services:
       ANDROID_SHA256_FINGERPRINTS: ${ANDROID_SHA256_FINGERPRINTS:-}
 
     ports:
-      - "${LINKFORTY_PORT:-3000}:3000"
+      - "${LINKFORTY_PORT:-3000}:${PORT:-3000}"
     restart: unless-stopped
 
     # Optional: instance settings such as the not-found page. Copy
@@ -92,8 +92,10 @@ services:
     #   - ./linkforty.config.json:/app/linkforty.config.json:ro
 
     # /health is liveness (process up); /health/ready also checks the database.
+    # 127.0.0.1, not localhost: BusyBox wget tries only ::1 for localhost, and the
+    # server listens on IPv4.
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health/ready"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:${PORT:-3000}/health/ready"]
       interval: 30s
       timeout: 10s
       retries: 3
