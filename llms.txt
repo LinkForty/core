@@ -9,7 +9,7 @@ npm install @linkforty/core
 ```
 
 Requires:
-- Node.js 20+
+- Node.js 18+
 - PostgreSQL 14+
 - Redis (optional, recommended for caching)
 

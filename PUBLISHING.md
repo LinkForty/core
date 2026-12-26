@@ -189,7 +189,7 @@ npm init -y
 npm install @linkforty/core
 
 # Verify it works
-node -e "const { createServer } = require('@linkforty/core'); console.log('✓ Package works!');"
+node --input-type=module -e 'import { createServer } from "@linkforty/core"; console.log("✓ Package works!");'
 ```
 
 ### Check GitHub
