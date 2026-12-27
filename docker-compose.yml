@@ -55,7 +55,6 @@ services:
       # Server configuration
       NODE_ENV: ${NODE_ENV:-production}
       PORT: ${PORT:-3000}
-      HOST: ${HOST:-0.0.0.0}
       CORS_ORIGIN: ${CORS_ORIGIN:-}
 
       # Behind a reverse proxy or CDN: read the visitor's IP instead of the
