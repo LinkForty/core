@@ -2,13 +2,16 @@ name: Build and Publish Docker Images
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
     branches:
       - main
   pull_request:
     branches:
       - main
+  # Builds the version-tagged image from each release. semantic-release has to
+  # create the release with the bot app's token: GitHub starts no workflow for a
+  # release created with GITHUB_TOKEN.
+  release:
+    types: [published]
   workflow_dispatch:
 
 env:
@@ -172,42 +175,3 @@ jobs:
 
           # Cleanup
           docker compose -f docker-compose.test.yml down -v
-
-  create-release:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          name: Release v${{ steps.version.outputs.VERSION }}
-          body: |
-            ## Docker Image
-
-            Pull the image:
-            ```bash
-            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.VERSION }}
-            ```
-
-            Run with Docker Compose:
-            ```bash
-            curl -o docker-compose.yml https://raw.githubusercontent.com/linkforty/core/v${{ steps.version.outputs.VERSION }}/examples/docker-compose.yml
-            docker compose up -d
-            ```
-
-            See [CHANGELOG.md](https://github.com/linkforty/core/blob/main/CHANGELOG.md) for details.
-          draft: false
-          prerelease: ${{ contains(steps.version.outputs.VERSION, '-') }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

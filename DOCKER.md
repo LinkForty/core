@@ -235,9 +235,9 @@ docker inspect --format='{{json .State.Health}}' linkforty | jq
 ### Available Tags
 
 - `latest` - Latest stable release
-- `v1.3.0` - Specific version
-- `v1.3` - Latest patch of minor version
-- `v1` - Latest minor of major version
+- `1.6.0` - Specific version
+- `1.6` - Latest patch of minor version
+- `1` - Latest minor of major version
 - `sha-abc123` - Specific commit build
 
 ### Pinning Versions
@@ -246,7 +246,7 @@ docker inspect --format='{{json .State.Health}}' linkforty | jq
 ```yaml
 services:
   linkforty:
-    image: linkforty/core:v1.3.0  # Pin to specific version
+    image: linkforty/core:1.6.0  # Pin to specific version
 ```
 
 ### Updating
@@ -350,7 +350,7 @@ docker-compose -f docker-compose.yml up
 ## GitHub Actions Auto-Publishing
 
 Images are automatically published when:
-- **Tags are pushed** (e.g., `v1.3.0`) → Triggers release build
+- **A GitHub release is published** (e.g., `v1.6.0`) → Pushes the version tags (`1.6.0`, `1.6`, `1`) and updates `latest`
 - **Main branch updated** → Updates `latest` tag
 - **Pull requests** → Test build only (not published)
 
@@ -363,17 +363,12 @@ Images are automatically published when:
    - Add `DOCKERHUB_USERNAME` (your Docker Hub username)
    - Add `DOCKERHUB_TOKEN` (your access token)
 
-3. Create a new release:
-   ```bash
-   git tag v1.3.1
-   git push origin v1.3.1
-   ```
+3. Merge a releasable commit to `main` (for example `feat:` or `fix:`; `.releaserc.json` lists which commit types release). Don't create the version tag by hand: pushing a tag doesn't start an image build.
 
 4. GitHub Actions will automatically:
-   - Build the Docker image
-   - Run tests
-   - Push to Docker Hub
-   - Create GitHub release notes
+   - Run semantic-release, which creates the version tag and the GitHub release with its notes
+   - Build the Docker image from that release and push it to Docker Hub
+   - Test the published image with Docker Compose
 
 ## Support
 
