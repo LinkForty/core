@@ -1,3 +1,19 @@
+## 1.48.0 (2026-12-30)
+
+* test(examples): give the mocked server an address() for the port the example logs (#121) ([9a4a0b0](https://github.com/LinkForty/core/commit/9a4a0b0)), closes [#121](https://github.com/LinkForty/core/issues/121)
+* fix(bot-detection): count clicks with a forged iOS user agent as bots (#108) ([c11ee13](https://github.com/LinkForty/core/commit/c11ee13)), closes [#108](https://github.com/LinkForty/core/issues/108)
+* fix(cache): stop requests waiting on a Redis that isn't answering (#112) ([b6775dd](https://github.com/LinkForty/core/commit/b6775dd)), closes [#112](https://github.com/LinkForty/core/issues/112)
+* fix(docker): make the health checks and Compose port mapping follow PORT (#117) ([5c32bc3](https://github.com/LinkForty/core/commit/5c32bc3)), closes [#117](https://github.com/LinkForty/core/issues/117)
+* fix(docker): remove the HOST setting, which had no effect (#119) ([582642a](https://github.com/LinkForty/core/commit/582642a)), closes [#119](https://github.com/LinkForty/core/issues/119)
+* fix(examples): exit with code 1 when the example server can't start (#114) ([9aeed18](https://github.com/LinkForty/core/commit/9aeed18)), closes [#114](https://github.com/LinkForty/core/issues/114)
+* fix(examples): log the port the example server listens on (#113) ([e658d14](https://github.com/LinkForty/core/commit/e658d14)), closes [#113](https://github.com/LinkForty/core/issues/113)
+* chore(changelog): remove two stray issue links from the 1.15.0 appToken entry (#110) ([b9fe91b](https://github.com/LinkForty/core/commit/b9fe91b)), closes [#110](https://github.com/LinkForty/core/issues/110)
+* chore(dev): make npm run dev start a server that listens (#111) ([41a9560](https://github.com/LinkForty/core/commit/41a9560)), closes [#111](https://github.com/LinkForty/core/issues/111)
+* chore(examples): exit with code 1 when the JavaScript example can't start (#115) ([bf142cb](https://github.com/LinkForty/core/commit/bf142cb)), closes [#115](https://github.com/LinkForty/core/issues/115)
+* chore(examples): make the JavaScript examples work on Node 18 (#118) ([52a9487](https://github.com/LinkForty/core/commit/52a9487)), closes [#118](https://github.com/LinkForty/core/issues/118)
+* ci(docker): publish a version-tagged image for every release (#116) ([70e54f3](https://github.com/LinkForty/core/commit/70e54f3)), closes [#116](https://github.com/LinkForty/core/issues/116)
+* feat(preview): a browser on /{shortCode}/preview for a code with no active link gets the not-found p ([b8c6575](https://github.com/LinkForty/core/commit/b8c6575)), closes [#109](https://github.com/LinkForty/core/issues/109)
+
 ## 1.47.0 (2026-11-29)
 
 * feat(sdk): onEventRecorded option, called for each stored in-app event (#107) ([017e049](https://github.com/LinkForty/core/commit/017e049)), closes [#107](https://github.com/LinkForty/core/issues/107)
