@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const listen = vi.fn();
 
 vi.mock('@linkforty/core', () => ({
-  createServer: async () => ({ listen }),
+  // The example reads the bound port from server.address() once listen resolves.
+  createServer: async () => ({ listen, server: { address: () => ({ port: 3000 }) } }),
   loadConfig: () => ({ config: {} }),
   ConfigError: class ConfigError extends Error {},
 }));
