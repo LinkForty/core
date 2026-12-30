@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { createServer, loadConfig, ConfigError } from '@linkforty/core';
 
 function getTrustProxy(): boolean | number | undefined {
@@ -52,7 +53,8 @@ async function start() {
     host: '0.0.0.0',
   });
 
-  console.log('LinkForty server running on http://localhost:3000');
+  const { port } = server.server.address() as AddressInfo;
+  console.log(`LinkForty server running on http://localhost:${port}`);
   console.log('');
   console.log('API Endpoints:');
   console.log('  POST   /api/links          - Create a new link');
