@@ -69,4 +69,9 @@ async function start() {
   console.log('  GET    /:shortCode         - Redirect to target URL');
 }
 
-start().catch(console.error);
+// Open database and Redis connections keep the process alive, so a failed start
+// ends it explicitly.
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
