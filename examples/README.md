@@ -164,7 +164,10 @@ async function start() {
   console.log('Server running on http://localhost:3000');
 }
 
-start().catch(console.error);
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
 ```
 
 ## Environment Variables
