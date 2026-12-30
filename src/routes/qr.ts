@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
 import { db } from '../lib/database.js';
+import { withDeadline } from '../lib/redis-deadline.js';
 
 /**
  * True when `candidate` is an http(s) URL whose path ends in `/{shortCode}` —
@@ -57,9 +58,12 @@ export async function qrRoutes(fastify: FastifyInstance) {
     const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${urlOverride || 'default'}`;
 
     // Try to get from cache
+    let cacheTimedOut = false;
     if (fastify.redis) {
-      try {
-        const cached = await fastify.redis.get(cacheKey);
+      const startedAt = Date.now();
+      const lookup = await withDeadline(() => fastify.redis.get(cacheKey));
+      if (lookup.ok) {
+        const cached = lookup.value;
         if (cached) {
           fastify.log.info(`QR code cache hit: ${cacheKey}`);
 
@@ -78,10 +82,22 @@ export async function qrRoutes(fastify: FastifyInstance) {
               .send(cached);
           }
         }
-      } catch (error) {
+      } else if (lookup.timedOut) {
+        cacheTimedOut = true;
+        fastify.log.warn(`Redis QR cache lookup timed out after ${Date.now() - startedAt} ms`);
+      } else {
         fastify.log.warn('Redis QR cache lookup failed');
       }
     }
+
+    // Cache for 24 hours. The response doesn't wait for the write, and a Redis
+    // that didn't answer the read isn't sent one: images would queue in memory.
+    const cacheImage = (encode: () => string) => {
+      if (!fastify.redis || cacheTimedOut) return;
+      void withDeadline(() => fastify.redis.setex(cacheKey, 86400, encode())).then((write) => {
+        if (!write.ok && !write.timedOut) fastify.log.warn('Failed to cache QR code');
+      });
+    };
 
     // Get link from database
     const result = await db.query(
@@ -127,13 +143,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         const buffer = await QRCode.toBuffer(shortUrl, options);
 
         // Cache as base64
-        if (fastify.redis) {
-          try {
-            await fastify.redis.setex(cacheKey, 86400, buffer.toString('base64')); // 24 hour TTL
-          } catch (error) {
-            fastify.log.warn('Failed to cache QR code');
-          }
-        }
+        cacheImage(() => buffer.toString('base64'));
 
         return reply
           .type('image/png')
@@ -148,13 +158,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         });
 
         // Cache SVG text
-        if (fastify.redis) {
-          try {
-            await fastify.redis.setex(cacheKey, 86400, svg);
-          } catch (error) {
-            fastify.log.warn('Failed to cache QR code');
-          }
-        }
+        cacheImage(() => svg);
 
         return reply
           .type('image/svg+xml')
