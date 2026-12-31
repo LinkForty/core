@@ -221,8 +221,8 @@ describe('myFunction', () => {
 ### After Merge
 
 - Your PR will trigger the release workflow
-- If your commits include `feat:` or `fix:`, a new version will be published automatically
-- The CHANGELOG will be updated
+- If your commits include a type that triggers a version bump (see [Types](#types)), a new version will be published automatically
+- The CHANGELOG will be updated when a new version is published
 - You'll be credited in the GitHub release notes
 
 ## Security
