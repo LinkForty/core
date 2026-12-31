@@ -42,6 +42,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONAL_ACCESS_TOKEN: ${{ steps.bot.outputs.token }}
         with:
+          # The action uses PERSONAL_ACCESS_TOKEN for the signature file only when
+          # a remote repository is configured, and GITHUB_TOKEN otherwise, so name
+          # this repository explicitly.
+          remote-organization-name: ${{ github.repository_owner }}
+          remote-repository-name: ${{ github.event.repository.name }}
           path-to-document: 'https://github.com/linkforty/core/blob/main/CLA.md'
           # The action defaults this to 'master', which does not exist in this
           # repo — it read signatures from a missing ref and failed every run with
