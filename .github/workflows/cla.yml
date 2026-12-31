@@ -19,7 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     if: |
       (github.event_name == 'pull_request_target') ||
-      (github.event_name == 'issue_comment' && github.event.comment.body == 'recheck')
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        (github.event.comment.body == 'recheck' ||
+         contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
     steps:
       # The signature commit lands on main directly. main's ruleset only lets
       # repository admins and the LinkForty bot app bypass the pull-request
@@ -33,11 +35,18 @@ jobs:
           private-key: ${{ secrets.LINKFORTY_BOT_PRIVATE_KEY }}
 
       - name: CLA Assistant
-        uses: contributor-assistant/github-action@v2.6.1
+        # Pinned to the commit of v2.6.1: the action is archived, and it is given
+        # a token that can write to main.
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONAL_ACCESS_TOKEN: ${{ steps.bot.outputs.token }}
         with:
+          # The action uses PERSONAL_ACCESS_TOKEN for the signature file only when
+          # a remote repository is configured, and GITHUB_TOKEN otherwise, so name
+          # this repository explicitly.
+          remote-organization-name: ${{ github.repository_owner }}
+          remote-repository-name: ${{ github.event.repository.name }}
           path-to-document: 'https://github.com/linkforty/core/blob/main/CLA.md'
           # The action defaults this to 'master', which does not exist in this
           # repo — it read signatures from a missing ref and failed every run with
