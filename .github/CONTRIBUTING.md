@@ -82,8 +82,8 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) for automate
 
 - **feat**: A new feature (triggers MINOR version bump)
 - **fix**: A bug fix (triggers PATCH version bump)
-- **docs**: Documentation changes only
-- **refactor**: Code changes that neither fix a bug nor add a feature
+- **docs**: Documentation changes only (triggers PATCH version bump)
+- **refactor**: Code changes that neither fix a bug nor add a feature (triggers PATCH version bump)
 - **perf**: Performance improvements (triggers PATCH version bump)
 - **test**: Adding or updating tests
 - **chore**: Maintenance tasks, dependency updates
