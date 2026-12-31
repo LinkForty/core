@@ -85,6 +85,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) for automate
 - **docs**: Documentation changes only (triggers PATCH version bump)
 - **refactor**: Code changes that neither fix a bug nor add a feature (triggers PATCH version bump)
 - **perf**: Performance improvements (triggers PATCH version bump)
+- **revert**: Reverts an earlier change (triggers PATCH version bump)
 - **test**: Adding or updating tests
 - **chore**: Maintenance tasks, dependency updates
 - **ci**: CI/CD configuration changes
@@ -221,7 +222,8 @@ describe('myFunction', () => {
 ### After Merge
 
 - Your PR will trigger the release workflow
-- If your commits include a type that triggers a version bump (see [Types](#types)), a new version will be published automatically
+- PRs are squash-merged into one commit on `main`. Its first line is the PR title, or the commit's own first line if the PR has only one commit, so give both the same type
+- If that line starts with a type that triggers a version bump (see [Types](#types)), or a commit message has a `BREAKING CHANGE:` footer, a new version will be published automatically
 - The CHANGELOG will be updated when a new version is published
 - You'll be credited in the GitHub release notes
 
