@@ -163,9 +163,11 @@ Commits determine version bumps:
 | Commit Type | Version Bump | Example |
 |-------------|--------------|---------|
 | `feat:` | Minor (1.0.0 → 1.1.0) | `feat: add QR code generation` |
-| `fix:` | Patch (1.0.0 → 1.0.1) | `fix: handle null user agent` |
-| `BREAKING CHANGE:` | Major (1.0.0 → 2.0.0) | `feat!: redesign API` |
-| `docs:`, `chore:` | No release | `docs: update README` |
+| `fix:`, `perf:`, `revert:`, `docs:`, `refactor:` | Patch (1.0.0 → 1.0.1) | `fix: handle null user agent` |
+| `BREAKING CHANGE:` footer | Major (1.0.0 → 2.0.0) | `feat: redesign API` with a `BREAKING CHANGE: <what changed>` footer |
+| `chore:`, `test:`, `build:`, `ci:` | No release | `chore: update dependencies` |
+
+These rules come from `releaseRules` in `.releaserc.json`, which wins if the two ever differ.
 
 ### Release Process
 
