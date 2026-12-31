@@ -1,3 +1,7 @@
+## <small>1.48.1 (2026-12-31)</small>
+
+* docs: list which commit types publish a release (#122) ([911e18e](https://github.com/LinkForty/core/commit/911e18e)), closes [#122](https://github.com/LinkForty/core/issues/122)
+
 ## 1.48.0 (2026-12-30)
 
 * test(examples): give the mocked server an address() for the port the example logs (#121) ([9a4a0b0](https://github.com/LinkForty/core/commit/9a4a0b0)), closes [#121](https://github.com/LinkForty/core/issues/121)
