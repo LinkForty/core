@@ -131,7 +131,19 @@ Options passed in code (such as `redirect.notFoundDefaults`) take precedence ove
 
 ## Running behind a reverse proxy
 
-When Core runs behind a reverse proxy, CDN, or load balancer, set `trustProxy` so the server uses the real client IP from `X-Forwarded-For` for redirect targeting, geo, attribution, and fingerprinting. Pass it when creating the server (e.g. `trustProxy: true` or a number of proxy hops) or set the `TRUST_PROXY` environment variable (e.g. `TRUST_PROXY=1`). Client-provided `ipAddress` in the SDK install request body is **not** used as the trusted IP; it is optional debug metadata only and must not be relied on for attribution.
+When Core runs behind a reverse proxy, CDN, or load balancer, set `trustProxy` so the server uses the real client IP from `X-Forwarded-For` for redirect targeting, geo, attribution, and fingerprinting. Pass it when creating the server (e.g. `trustProxy: 1`), or set the `TRUST_PROXY` environment variable (e.g. `TRUST_PROXY=1`) for the Docker image and the example servers. Client-provided `ipAddress` in the SDK install request body is **not** used as the trusted IP; it is optional debug metadata only and must not be relied on for attribution.
+
+The value is the number of addresses the proxies in front of Core add to `X-Forwarded-For`. That is usually one per proxy, counting a CDN as one:
+
+| In front of Core                                        | Value |
+|---------------------------------------------------------|-------|
+| nginx alone                                             | `1`   |
+| A CDN in front of nginx                                 | `2`   |
+| A Google Cloud external Application Load Balancer alone | `2`   |
+
+A proxy that adds no address, such as a TCP load balancer, doesn't count. One that adds two, such as a Google Cloud external Application Load Balancer, counts as two.
+
+Too low a value records a proxy's address instead of the visitor's. Too high a value lets a visitor forge their address by sending their own `X-Forwarded-For`. `true` trusts every address in the header and is safe only when the outermost proxy replaces the header instead of appending to it.
 
 ## Forged iOS user agents
 
@@ -198,7 +210,8 @@ REDIS_URL=redis://localhost:6379
 PORT=3000
 NODE_ENV=production
 CORS_ORIGIN=*
-# When behind a reverse proxy: TRUST_PROXY=1 (or number of hops) so client IP is read from X-Forwarded-For
+# Behind a reverse proxy: how many addresses the proxies add to X-Forwarded-For, usually one per proxy
+# (nginx alone: 1; a CDN in front of nginx: 2). See "Running behind a reverse proxy".
 # TRUST_PROXY=1
 # Email security scanner detection (optional): path to an ASN database in MMDB format
 # ASN_DB_PATH=/data/asn.mmdb
