@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
-import { httpError, parseRequest } from '../lib/http-errors.js';
+import { httpError, parseRequest, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 import { customAlphabet } from 'nanoid';
 
 const generateSlug = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 8);
@@ -69,6 +69,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string }
   }>) => {
     const { userId } = request.query;
+    requireValidUserId(userId);
 
     let query: string;
     let params: any[];
@@ -101,6 +102,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -191,6 +194,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
     const data = parseRequest(updateTemplateSchema, request.body);
 
     // Verify template exists
@@ -286,6 +291,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     // Check if template has any links
     const linksCount = await db.query(
@@ -324,6 +331,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     // Verify template exists
     let existingResult;

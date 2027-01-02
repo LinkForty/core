@@ -1,4 +1,6 @@
-import type { z } from 'zod';
+import { z } from 'zod';
+
+const uuidSchema = z.string().uuid();
 
 /** An error Fastify answers with this status code and message. */
 export function httpError(statusCode: number, message: string): Error & { statusCode: number } {
@@ -16,4 +18,21 @@ export function parseRequest<S extends z.ZodTypeAny>(schema: S, value: unknown):
     throw Object.assign(result.error, { statusCode: 400 });
   }
   return result.data;
+}
+
+export function isUuid(value: unknown): value is string {
+  return uuidSchema.safeParse(value).success;
+}
+
+/**
+ * Checks the ID in a request path. Nothing has a malformed ID, so one throws
+ * the same 404 as an ID that isn't in the database.
+ */
+export function requirePathId(id: string, notFoundMessage: string): void {
+  if (!isUuid(id)) throw httpError(404, notFoundMessage);
+}
+
+/** Checks the optional `userId` query parameter. A malformed one throws a 400. */
+export function requireValidUserId(userId: unknown): void {
+  if (userId && !isUuid(userId)) throw httpError(400, 'userId must be a UUID');
 }

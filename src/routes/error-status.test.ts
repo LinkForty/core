@@ -87,6 +87,97 @@ describe('error statuses of the API routes', () => {
     await expectError(method, url, payload, 404, message);
   });
 
+  it.each<[Method, string, object | undefined, string]>([
+    ['GET', '/api/links/abc', undefined, 'Link not found'],
+    ['PUT', '/api/links/abc', { title: 'New' }, 'Link not found'],
+    ['POST', '/api/links/abc/duplicate', undefined, 'Link not found'],
+    ['DELETE', '/api/links/abc', undefined, 'Link not found'],
+    ['GET', '/api/templates/abc', undefined, 'Template not found'],
+    ['PUT', '/api/templates/abc', { name: 'New' }, 'Template not found'],
+    ['PUT', '/api/templates/abc/set-default', undefined, 'Template not found'],
+    ['DELETE', '/api/templates/abc', undefined, 'Template not found'],
+    ['GET', '/api/webhooks/abc', undefined, 'Webhook not found'],
+    ['PUT', '/api/webhooks/abc', { name: 'New' }, 'Webhook not found'],
+    ['DELETE', '/api/webhooks/abc', undefined, 'Webhook not found'],
+    ['POST', '/api/webhooks/abc/test', undefined, 'Webhook not found'],
+    ['GET', '/api/analytics/links/abc', undefined, 'Link not found'],
+  ])('%s %s with a malformed ID answers 404 and queries nothing', async (method, url, payload, message) => {
+    await expectError(method, url, payload, 404, message);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it.each<[Method, string, object | undefined]>([
+    ['GET', '/api/links', undefined],
+    ['GET', `/api/links/${ID}`, undefined],
+    ['PUT', `/api/links/${ID}`, { title: 'New' }],
+    ['POST', `/api/links/${ID}/duplicate`, undefined],
+    ['DELETE', `/api/links/${ID}`, undefined],
+    ['GET', '/api/templates', undefined],
+    ['GET', `/api/templates/${ID}`, undefined],
+    ['PUT', `/api/templates/${ID}`, { name: 'New' }],
+    ['PUT', `/api/templates/${ID}/set-default`, undefined],
+    ['DELETE', `/api/templates/${ID}`, undefined],
+    ['GET', '/api/webhooks', undefined],
+    ['GET', `/api/webhooks/${ID}`, undefined],
+    ['PUT', `/api/webhooks/${ID}`, { name: 'New' }],
+    ['DELETE', `/api/webhooks/${ID}`, undefined],
+    ['POST', `/api/webhooks/${ID}/test`, undefined],
+    ['GET', '/api/analytics/overview', undefined],
+    ['GET', `/api/analytics/links/${ID}`, undefined],
+  ])('%s %s with a malformed userId answers 400 and queries nothing', async (method, url, payload) => {
+    await expectError(method, `${url}?userId=abc`, payload, 400, 'userId must be a UUID');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  describe.each<[Method, string, RegExp]>([
+    ['POST', '/api/links', /^\s*INSERT INTO links/],
+    ['PUT', `/api/links/${ID}`, /^\s*UPDATE links/],
+  ])('%s %s', (method, url, write) => {
+    const body = { originalUrl: 'https://example.com', templateId: ID };
+
+    function failWrite(constraint: string) {
+      mockQuery.mockImplementation(async (sql: string) => {
+        if (write.test(sql)) {
+          throw Object.assign(new Error(`violates foreign key constraint "${constraint}"`), { code: '23503', constraint });
+        }
+        return { rows: [] };
+      });
+    }
+
+    it('answers 400 when the template does not exist', async () => {
+      failWrite('links_template_id_fkey');
+
+      await expectError(method, url, body, 400, 'Template not found');
+    });
+
+    it('still answers 500 when another foreign key fails', async () => {
+      failWrite('links_organization_id_fkey');
+
+      const res = await app.inject({ method, url, payload: body });
+
+      expect(res.statusCode).toBe(500);
+    });
+
+    it.each([
+      ['title', 255],
+      ['appScheme', 255],
+      ['customCode', 20],
+      ['ogTitle', 255],
+      ['ogType', 50],
+    ])('answers 400 when %s is over %i characters, and queries nothing', async (field, max) => {
+      const send = (length: number) =>
+        app.inject({ method, url, payload: { originalUrl: 'https://example.com', [field]: 'a'.repeat(length) } });
+
+      const res = await send(max + 1);
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.json().message)).toMatchObject([{ path: [field], code: 'too_big', maximum: max }]);
+      expect(mockQuery).not.toHaveBeenCalled();
+
+      await send(max);
+      expect(mockQuery).toHaveBeenCalled();
+    });
+  });
+
   it('DELETE of a template that does not exist answers 404', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] });
 

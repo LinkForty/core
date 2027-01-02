@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { qrRoutes, urlPointsAtLink } from './qr.js';
 
+const ID = '11111111-1111-4111-8111-111111111111';
+
 const query = vi.fn();
 vi.mock('../lib/database.js', () => ({
   db: { query: (...args: unknown[]) => query(...args) },
@@ -50,7 +52,7 @@ describe('GET /api/links/:id/qr?url=', () => {
   it('encodes the given URL when it points at the link', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/links/1/qr?format=svg&url=' + encodeURIComponent('https://links.brand.com/spring/abc123'),
+      url: `/api/links/${ID}/qr?format=svg&url=` + encodeURIComponent('https://links.brand.com/spring/abc123'),
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/image\/svg\+xml/);
@@ -60,14 +62,21 @@ describe('GET /api/links/:id/qr?url=', () => {
   it('refuses a URL that is not this link', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/links/1/qr?format=svg&url=' + encodeURIComponent('https://evil.example/login'),
+      url: `/api/links/${ID}/qr?format=svg&url=` + encodeURIComponent('https://evil.example/login'),
     });
     expect(res.statusCode).toBe(400);
   });
 
   it('still falls back to SHORTLINK_DOMAIN without a url', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/links/1/qr?format=svg' });
+    const res = await app.inject({ method: 'GET', url: `/api/links/${ID}/qr?format=svg` });
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('<svg');
+  });
+
+  it('answers 404 to a malformed link ID and queries nothing', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/links/abc/qr' });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: 'Link not found' });
+    expect(query).not.toHaveBeenCalled();
   });
 });

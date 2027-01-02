@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
-import { httpError, parseRequest } from '../lib/http-errors.js';
+import { httpError, parseRequest, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 import { generateWebhookSecret } from '../lib/webhook.js';
 import type { Webhook, WebhookEvent } from '../types/index.js';
 
@@ -33,6 +33,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string }
   }>) => {
     const { userId } = request.query;
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -62,6 +63,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -116,6 +119,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
     const data = parseRequest(updateWebhookSchema, request.body);
 
     // Build dynamic update query
@@ -187,6 +192,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -215,6 +222,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     // Get webhook
     let webhookResult;
