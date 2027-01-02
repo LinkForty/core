@@ -129,6 +129,12 @@ POSTGRES_PORT=5433   # Change Postgres port
 REDIS_PORT=6380      # Change Redis port
 ```
 
+PostgreSQL and Redis are published on `127.0.0.1`, so only this machine can connect to them. The LinkForty container doesn't use these ports: it reaches both over the Compose network. In `.env`, set only the port number; the address is part of the mapping in `docker-compose.yml`.
+
+This needs Docker Engine 28.0.0 or later. On older versions, other hosts on the same network segment can still reach ports published on `127.0.0.1`: upgrade, or remove the `ports:` mappings of `postgres` and `redis`.
+
+To reach them from another machine, first set a strong PostgreSQL password and add a password to Redis, which has none by default. Then change `127.0.0.1` in the `ports:` mapping in `docker-compose.yml` to the address to listen on.
+
 #### Using Your Own Database
 
 If you have an existing PostgreSQL or Redis instance:

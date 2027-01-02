@@ -49,14 +49,14 @@ services:
       POSTGRES_USER: linkforty
       POSTGRES_PASSWORD: changeme
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   linkforty:
     image: node:20-alpine
@@ -124,10 +124,10 @@ interface ServerOptions {
 
 ```bash
 # Database (PostgreSQL)
-DATABASE_URL=postgresql://linkforty:changeme@localhost:5432/linkforty
+DATABASE_URL=postgresql://linkforty:changeme@127.0.0.1:5432/linkforty
 
 # Redis (optional — falls back to database on miss or error)
-REDIS_URL=redis://localhost:6379
+REDIS_URL=redis://127.0.0.1:6379
 
 # Server
 PORT=3000
@@ -687,7 +687,7 @@ import { createServer } from '@linkforty/core';
 async function start() {
   const server = await createServer({
     database: {
-      url: process.env.DATABASE_URL || 'postgresql://linkforty:changeme@localhost:5432/linkforty',
+      url: process.env.DATABASE_URL || 'postgresql://linkforty:changeme@127.0.0.1:5432/linkforty',
       pool: { min: 2, max: 10 },
     },
     redis: process.env.REDIS_URL
