@@ -4,10 +4,15 @@ import type { FastifyRequest } from 'fastify';
  * How a short URL is matched to a link.
  *
  * Short codes are unique per organization (links without one share a single
- * namespace), and template slugs are unique everywhere. So:
+ * namespace). Template slugs are unique across the server in Core's own schema;
+ * an application can make them unique per organization instead. So:
  *
- * - `/{templateSlug}/{shortCode}` names exactly one link: the slug fixes the
- *   organization and the code is unique within it.
+ * - `/{templateSlug}/{shortCode}` on a host that belongs to an organization
+ *   opens that organization's link, even when another organization has the same
+ *   slug and code.
+ * - `/{templateSlug}/{shortCode}` on any other request opens the oldest match,
+ *   unless another match is cached. With slugs unique across the server there is
+ *   at most one.
  * - `/{shortCode}` on a host that belongs to an organization (see
  *   setLinkScopeResolver) matches only that organization's link, so one
  *   organization's host never serves another organization's link.
@@ -28,9 +33,9 @@ let scopeResolver: LinkScopeResolver | undefined;
 
 /**
  * Set how the redirect, SDK resolve and preview routes decide which
- * organization a request belongs to. A bare code on a request that belongs to
- * an organization resolves only that organization's links. Pass undefined to
- * clear it.
+ * organization a request belongs to. A request that belongs to an organization
+ * resolves only that organization's links, by bare code or by template URL. Pass
+ * undefined to clear it.
  */
 export function setLinkScopeResolver(resolver: LinkScopeResolver | undefined): void {
   scopeResolver = resolver;
@@ -54,7 +59,7 @@ export async function resolveLinkScope(
 }
 
 /**
- * WHERE clause fragment for a bare `/{shortCode}` lookup over `links l`:
+ * WHERE clause fragment for a bare or template URL lookup over `links l`:
  * restricts the lookup to the request's organization when there is one.
  * `scopeParam` is the placeholder holding it (e.g. `$2`).
  */
@@ -63,7 +68,7 @@ export function bareCodeScopeFilter(scopeParam?: string): string {
 }
 
 /**
- * ORDER BY for a bare `/{shortCode}` lookup over `links l`. `scopeParam` is the
+ * ORDER BY for a bare or template URL lookup over `links l`. `scopeParam` is the
  * placeholder holding the request's organization (e.g. `$2`), when there is one.
  * With bareCodeScopeFilter() applied every row is already in scope, so the
  * routes call this without one.
@@ -76,6 +81,8 @@ export function bareCodeOrderBy(scopeParam?: string): string {
 /**
  * Redis key for a resolved link. A bare code resolved for an organization is
  * keyed by it, so one organization's link is never served from another's entry.
+ * A template URL's key holds no organization: the routes treat an entry that
+ * belongs to another organization than the request's as a miss.
  */
 export function linkCacheKey(shortCode: string, templateSlug?: string | null, scope?: string | null): string {
   if (templateSlug) return `link:${templateSlug}:${shortCode}`;

@@ -6,9 +6,12 @@ Core does not create a `users` table. Authentication and user management are the
 
 Every short code is unique across the server. Links created through Core's API have no organization, so they all share one set of codes.
 
-An application that builds on Core and assigns links to organizations (by setting `links.organization_id`) gets one set of codes per organization: two organizations can each have `promo`. Template slugs stay unique across the server, and URLs resolve like this:
+Core has an `organizations` table and an `organization_id` column on `links`. [Importing a bundle](export-import.md) can create organizations and assign links to them. Core has no HTTP API for that, and no members or roles: an application that builds on Core adds them. Until a resolver is registered (see below), no host belongs to an organization, and the redirect follows the rules for "any other request".
 
-- `/{templateSlug}/{shortCode}` resolves to exactly one link.
+An application that builds on Core and assigns links to organizations (by setting `links.organization_id`) gets one set of codes per organization: two organizations can each have `promo`. Template slugs are unique across the server in Core's schema, and an application can make them unique per organization too (see [below](#template-slugs-per-organization)). URLs resolve like this:
+
+- `/{templateSlug}/{shortCode}` on a request that belongs to an organization resolves that organization's link, even when another organization has the same slug and code.
+- `/{templateSlug}/{shortCode}` on any other request resolves the oldest match, unless another match is cached. With slugs unique across the server, there is at most one.
 - `/{shortCode}` on a request that belongs to an organization resolves only that organization's link with that code.
 - A request that belongs to an organization is served only that organization's links, in either form: another organization's link is answered with 404, and the refusal is logged.
 - `/{shortCode}` on any other request prefers a link without a template, then the oldest link with that code.
@@ -22,6 +25,25 @@ setLinkScopeResolver(async (request) => organizationIdForHost(request.headers.ho
 ```
 
 The redirect, SDK resolve and preview routes all use it. A resolver that throws is logged and treated as null.
+
+### Template slugs per organization
+
+To let two organizations use the same template slug, change `link_templates` in your own migration, after Core has created it:
+
+```sql
+BEGIN;
+ALTER TABLE link_templates ADD COLUMN organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL;
+-- Set organization_id on existing templates here.
+ALTER TABLE link_templates ADD CONSTRAINT link_templates_organization_id_slug_key UNIQUE (organization_id, slug);
+ALTER TABLE link_templates DROP CONSTRAINT link_templates_slug_key;
+DROP INDEX idx_link_templates_slug;
+CREATE INDEX idx_link_templates_slug ON link_templates(slug);
+COMMIT;
+```
+
+Keep the index name `idx_link_templates_slug`. Core creates a unique index on `slug` at startup when no index has that name, and that fails once two organizations share a slug.
+
+The new constraint doesn't compare templates whose `organization_id` is null, so set it on every template that belongs to an organization.
 
 ## Links Table
 

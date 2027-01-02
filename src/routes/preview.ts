@@ -219,8 +219,10 @@ async function findPreviewLink(
        INNER JOIN link_templates t ON t.id = l.template_id
        WHERE l.short_code = $1 AND t.slug = $2 AND l.is_active = true
        AND (l.expires_at IS NULL OR l.expires_at > NOW())
+       ${bareCodeScopeFilter(scope ? '$3' : undefined)}
+       ${bareCodeOrderBy()}
        LIMIT 1`,
-      [shortCode, templateSlug]
+      scope ? [shortCode, templateSlug, scope] : [shortCode, templateSlug]
     );
     const link = result.rows[0] ?? null;
     return { link: link && scope && link.organization_id !== scope ? null : link, scope };

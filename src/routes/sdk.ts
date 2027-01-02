@@ -676,6 +676,11 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
       const cached = await withDeadline(() => fastify.redis.get(cacheKey));
       if (cached.ok) {
         linkData = cached.value;
+        // A template URL's key names no organization, so the entry can be another
+        // organization's link. That is a miss: look up this organization's own.
+        if (linkData && templateSlug && owner && JSON.parse(linkData).organization_id !== owner) {
+          linkData = null;
+        }
       } else if (cached.timedOut) {
         cacheTimedOut = true;
         fastify.log.warn(`Redis cache lookup timed out after ${Date.now() - startedAt} ms, falling back to database`);
@@ -699,9 +704,11 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
           WHERE l.short_code = $1 AND t.slug = $2
           AND l.is_active = true
           AND (l.expires_at IS NULL OR l.expires_at > NOW())
+          ${bareCodeScopeFilter(owner ? '$3' : undefined)}
+          ${bareCodeOrderBy()}
           LIMIT 1
         `;
-        params = [shortCode, templateSlug];
+        params = owner ? [shortCode, templateSlug, owner] : [shortCode, templateSlug];
       } else {
         query = `
           SELECT l.*, t.settings AS template_settings, o.settings AS org_settings
