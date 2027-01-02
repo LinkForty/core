@@ -121,7 +121,7 @@ async function start() {
       },
     },
     redis: {
-      url: process.env.REDIS_URL,
+      url: process.env.REDIS_URL || 'redis://localhost:6379',
     },
     cors: {
       origin: ['https://yourdomain.com'],
@@ -177,6 +177,14 @@ REDIS_URL=redis://localhost:6379
 PORT=3000
 NODE_ENV=development
 CORS_ORIGIN=*
+```
+
+Put single quotes around a value that contains spaces or characters the shell treats specially, such as `&`, `$` or `#`.
+
+The server and the migrate script don't read this file themselves. Load it into the current shell before you start the server or run migrations:
+
+```bash
+set -a; . ./.env; set +a
 ```
 
 ## Database Migrations
