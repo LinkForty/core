@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { httpError, parseRequest } from '../lib/http-errors.js';
 import { generateShortCode } from '../lib/utils.js';
 import { invalidateLinkResolutionCache } from '../lib/link-resolution-cache.js';
 
@@ -168,7 +169,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = result.rows[0];
@@ -183,7 +184,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
 
   // Create link
   fastify.post('/api/links', async (request) => {
-    const data = createLinkSchema.superRefine(oneWindowUnit).parse(request.body);
+    const data = parseRequest(createLinkSchema.superRefine(oneWindowUnit), request.body);
 
     // Generate short code
     let shortCode = data.customCode || generateShortCode();
@@ -266,7 +267,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     const { id } = request.params;
     const { userId } = request.query;
 
-    const data = updateLinkSchema.superRefine(oneWindowUnit).parse(request.body);
+    const data = parseRequest(updateLinkSchema.superRefine(oneWindowUnit), request.body);
 
     // Capture current identifiers for cache invalidation after the update
     const oldLinkResult = await db.query(
@@ -299,7 +300,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     });
 
     if (updates.length === 0) {
-      throw new Error('No updates provided');
+      throw httpError(400, 'No updates provided');
     }
 
     updates.push('updated_at = NOW()');
@@ -319,7 +320,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     );
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = result.rows[0];
@@ -364,7 +365,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (originalLink.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = originalLink.rows[0];
@@ -465,7 +466,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const deleted = result.rows[0];

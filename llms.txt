@@ -760,19 +760,33 @@ buildRedirectUrl('https://example.com', { source: 'email', medium: 'campaign' })
 
 ## Error Responses
 
-All errors follow this format:
+Invalid request bodies on any route, and all errors from the link, template, webhook and analytics routes, follow this format:
 
 ```json
 {
-  "error": "Error message",
-  "statusCode": 400
+  "statusCode": 404,
+  "error": "Not Found",
+  "message": "Link not found"
 }
 ```
 
+`error` is the status name and `message` says what went wrong. For an invalid body, `message` is Zod's issue list as a JSON string.
+
+Other errors from the redirect, SDK and QR routes follow this format:
+
+```json
+{
+  "error": "Link not found"
+}
+```
+
+`error` says what went wrong, sometimes with more fields such as `message` or `code`. Browsers get an HTML page from redirects.
+
 | Status | Meaning |
 |--------|---------|
-| 400 | Validation error (bad request body) |
+| 400 | Validation error (bad request body), or an update with nothing to change |
 | 404 | Link/resource not found, or targeting rules excluded user |
+| 409 | Template still has links |
 | 500 | Internal server error |
 
 ## Real-Time Events

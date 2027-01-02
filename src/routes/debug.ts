@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { httpError, parseRequest } from '../lib/http-errors.js';
 import { detectDevice } from '../lib/utils.js';
 import { subscribeToClickEvents, ClickEventData } from '../lib/event-emitter.js';
 
@@ -30,7 +31,7 @@ export async function debugRoutes(fastify: FastifyInstance) {
    * Returns detailed information about redirect decision without logging
    */
   fastify.post('/api/debug/simulate', async (request: FastifyRequest) => {
-    const data = simulateRequestSchema.parse(request.body);
+    const data = parseRequest(simulateRequestSchema, request.body);
 
     // Fetch the link
     let linkResult;
@@ -47,7 +48,7 @@ export async function debugRoutes(fastify: FastifyInstance) {
     }
 
     if (linkResult.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = linkResult.rows[0];

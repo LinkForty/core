@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { db } from '../lib/database.js';
+import { httpError } from '../lib/http-errors.js';
 
 export async function analyticsRoutes(fastify: FastifyInstance) {
   // Get overall analytics (optionally filtered by userId)
@@ -150,7 +151,7 @@ export async function analyticsRoutes(fastify: FastifyInstance) {
     }
 
     if (linkResult.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     // Get analytics for specific link
