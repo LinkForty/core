@@ -133,6 +133,10 @@ Options passed in code (such as `redirect.notFoundDefaults`) take precedence ove
 
 When Core runs behind a reverse proxy, CDN, or load balancer, set `trustProxy` so the server uses the real client IP from `X-Forwarded-For` for redirect targeting, geo, attribution, and fingerprinting. Pass it when creating the server (e.g. `trustProxy: true` or a number of proxy hops) or set the `TRUST_PROXY` environment variable (e.g. `TRUST_PROXY=1`). Client-provided `ipAddress` in the SDK install request body is **not** used as the trusted IP; it is optional debug metadata only and must not be relied on for attribution.
 
+`TRUST_PROXY=1` trusts every address in `X-Forwarded-For` today, and a later major version will trust only the last one. If your proxies add one address, nothing has to change; if they add more, such as a CDN in front of nginx, set `TRUST_PROXY` to that number now, or set `TRUST_PROXY=true` to keep trusting every address.
+
+`TRUSTED_CLIENT_IP_HEADER` names a header to read the client IP from instead of `X-Forwarded-For`. `TRUSTED_CLIENT_IP_HEADER=x-real-ip` can be used with a proxy that sets `X-Real-IP` itself, as the nginx config in [`examples/README.md`](../examples/README.md) does, only when visitors connect to that proxy directly and Core is reachable through it alone. Behind a CDN, nginx's `X-Real-IP` is the CDN's address, so use the CDN's own client-IP header or `TRUST_PROXY` with the number of addresses instead.
+
 ## Forged iOS user agents
 
 Every browser on iOS uses the system WebKit, and since iOS 11.3 all of them report `AppleWebKit/605.1.15` in their user agent: Safari, Chrome, Firefox and in-app browsers alike. A click whose user agent claims an iPhone, iPad or iPod on iOS 12 or later with an older WebKit was not sent by a real iOS browser, so it is recorded with `is_bot = true` and `bot_reason = 'forged_ua'`. This is always on and needs no configuration. SDK requests are never flagged by it.

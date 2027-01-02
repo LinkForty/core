@@ -4,7 +4,16 @@ import { createServer, loadConfig, ConfigError } from '@linkforty/core';
 function getTrustProxy(): boolean | number | undefined {
   const v = process.env.TRUST_PROXY;
   if (v === undefined || v === '') return undefined;
-  if (v === '1' || v.toLowerCase() === 'true') return true;
+  if (v === '1') {
+    console.warn(
+      'TRUST_PROXY=1 trusts every address in X-Forwarded-For today; a later major version will trust only the last one. ' +
+        'If your proxies add one address, nothing has to change. ' +
+        'If they add more, such as a CDN in front of nginx, set TRUST_PROXY to that number now. ' +
+        'To keep trusting every address, set TRUST_PROXY=true.'
+    );
+    return true;
+  }
+  if (v.toLowerCase() === 'true') return true;
   const n = Number(v);
   if (!Number.isNaN(n) && n >= 0) return n;
   return undefined;
