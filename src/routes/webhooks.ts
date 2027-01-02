@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { httpError, parseRequest, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 import { generateWebhookSecret } from '../lib/webhook.js';
 import type { Webhook, WebhookEvent } from '../types/index.js';
 
@@ -32,6 +33,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string }
   }>) => {
     const { userId } = request.query;
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -61,6 +63,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -76,7 +80,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Webhook not found');
+      throw httpError(404, 'Webhook not found');
     }
 
     return result.rows[0];
@@ -84,7 +88,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
 
   // Create a new webhook
   fastify.post('/api/webhooks', async (request: FastifyRequest) => {
-    const data = createWebhookSchema.parse(request.body);
+    const data = parseRequest(createWebhookSchema, request.body);
 
     // Generate secure random secret
     const secret = generateWebhookSecret();
@@ -115,7 +119,9 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
-    const data = updateWebhookSchema.parse(request.body);
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
+    const data = parseRequest(updateWebhookSchema, request.body);
 
     // Build dynamic update query
     const updates: string[] = [];
@@ -152,7 +158,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     }
 
     if (updates.length === 0) {
-      throw new Error('No fields to update');
+      throw httpError(400, 'No fields to update');
     }
 
     updates.push(`updated_at = NOW()`);
@@ -173,7 +179,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     );
 
     if (result.rows.length === 0) {
-      throw new Error('Webhook not found');
+      throw httpError(404, 'Webhook not found');
     }
 
     return result.rows[0];
@@ -186,6 +192,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -201,7 +209,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Webhook not found');
+      throw httpError(404, 'Webhook not found');
     }
 
     return { success: true };
@@ -214,6 +222,8 @@ export async function webhookRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Webhook not found');
+    requireValidUserId(userId);
 
     // Get webhook
     let webhookResult;
@@ -230,7 +240,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
     }
 
     if (webhookResult.rows.length === 0) {
-      throw new Error('Webhook not found');
+      throw httpError(404, 'Webhook not found');
     }
 
     const webhook: Webhook = webhookResult.rows[0];

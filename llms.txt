@@ -226,29 +226,29 @@ interface TargetingRules {
 ```typescript
 interface CreateLinkRequest {
   userId?: string;
-  templateId?: string;
+  templateId?: string;                 // Must be an existing template
   originalUrl: string;                 // Required, must be valid URL
-  title?: string;
+  title?: string;                      // Up to 255 characters
   description?: string;
   iosAppStoreUrl?: string;
   androidAppStoreUrl?: string;
   webFallbackUrl?: string;
-  appScheme?: string;
+  appScheme?: string;                  // Up to 255 characters
   iosUniversalLink?: string;
   androidAppLink?: string;
   deepLinkPath?: string;
   deepLinkParameters?: Record<string, any>;
   utmParameters?: UTMParameters;
   targetingRules?: TargetingRules;
-  ogTitle?: string;
+  ogTitle?: string;                    // Up to 255 characters
   ogDescription?: string;
   ogImageUrl?: string;
-  ogType?: string;
+  ogType?: string;                     // Up to 50 characters
   launchpadMode?: 'inherit' | 'on' | 'off';
   attributionWindowHours?: number;     // 1-2160
   attributionWindowMinutes?: number;   // 5-129600; send this or attributionWindowHours, not both
   oneInstallPerClick?: boolean;        // A click is matched to one install only
-  customCode?: string;                 // Custom short code (auto-generated if omitted)
+  customCode?: string;                 // Custom short code, up to 20 characters (auto-generated if omitted)
   expiresAt?: string;                  // ISO 8601 datetime
 }
 
@@ -760,19 +760,33 @@ buildRedirectUrl('https://example.com', { source: 'email', medium: 'campaign' })
 
 ## Error Responses
 
-All errors follow this format:
+Invalid request bodies on any route, and all errors from the link, template, webhook and analytics routes, follow this format:
 
 ```json
 {
-  "error": "Error message",
-  "statusCode": 400
+  "statusCode": 404,
+  "error": "Not Found",
+  "message": "Link not found"
 }
 ```
 
+`error` is the status name and `message` says what went wrong. For an invalid body, `message` is Zod's issue list as a JSON string.
+
+Other errors from the redirect, SDK and QR routes follow this format:
+
+```json
+{
+  "error": "Link not found"
+}
+```
+
+`error` says what went wrong, sometimes with more fields such as `message` or `code`. Browsers get an HTML page from redirects.
+
 | Status | Meaning |
 |--------|---------|
-| 400 | Validation error (bad request body) |
-| 404 | Link/resource not found, or targeting rules excluded user |
+| 400 | Validation error (bad request body), a malformed `userId`, a `templateId` that doesn't exist, or an update with nothing to change |
+| 404 | Link/resource not found (also for a malformed ID in the path), or targeting rules excluded user |
+| 409 | Template still has links |
 | 500 | Internal server error |
 
 ## Real-Time Events

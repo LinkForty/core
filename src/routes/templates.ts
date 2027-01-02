@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { httpError, parseRequest, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 import { customAlphabet } from 'nanoid';
 
 const generateSlug = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 8);
@@ -68,6 +69,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string }
   }>) => {
     const { userId } = request.query;
+    requireValidUserId(userId);
 
     let query: string;
     let params: any[];
@@ -100,6 +102,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -119,7 +123,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Template not found');
+      throw httpError(404, 'Template not found');
     }
 
     return result.rows[0];
@@ -127,7 +131,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
 
   // Create template
   fastify.post('/api/templates', async (request) => {
-    const data = createTemplateSchema.parse(request.body);
+    const data = parseRequest(createTemplateSchema, request.body);
 
     // Generate unique slug
     let slug = generateSlug();
@@ -190,7 +194,9 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
-    const data = updateTemplateSchema.parse(request.body);
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
+    const data = parseRequest(updateTemplateSchema, request.body);
 
     // Verify template exists
     let existingResult;
@@ -207,7 +213,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     }
 
     if (existingResult.rows.length === 0) {
-      throw new Error('Template not found');
+      throw httpError(404, 'Template not found');
     }
 
     // If setting as default, unset other defaults
@@ -255,7 +261,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     }
 
     if (updates.length === 0) {
-      throw new Error('No updates provided');
+      throw httpError(400, 'No updates provided');
     }
 
     updates.push('updated_at = NOW()');
@@ -285,6 +291,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     // Check if template has any links
     const linksCount = await db.query(
@@ -293,7 +301,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     );
 
     if (parseInt(linksCount.rows[0].count) > 0) {
-      throw new Error('Cannot delete template that has links assigned to it. Please reassign or delete the links first.');
+      throw httpError(409, 'Cannot delete template that has links assigned to it. Please reassign or delete the links first.');
     }
 
     let result;
@@ -310,7 +318,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Template not found');
+      throw httpError(404, 'Template not found');
     }
 
     return { success: true };
@@ -323,6 +331,8 @@ export async function templateRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Template not found');
+    requireValidUserId(userId);
 
     // Verify template exists
     let existingResult;
@@ -339,7 +349,7 @@ export async function templateRoutes(fastify: FastifyInstance) {
     }
 
     if (existingResult.rows.length === 0) {
-      throw new Error('Template not found');
+      throw httpError(404, 'Template not found');
     }
 
     // Unset all defaults (scoped by userId if provided)

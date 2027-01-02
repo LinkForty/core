@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { httpError, parseRequest, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 import { generateShortCode } from '../lib/utils.js';
 import { invalidateLinkResolutionCache } from '../lib/link-resolution-cache.js';
 
@@ -13,11 +14,23 @@ async function getTemplateSlug(templateId: string | null): Promise<string | null
   return result.rows[0]?.slug ?? null;
 }
 
+/**
+ * Turns the database's refusal of a `templateId` that doesn't exist into a 400.
+ * Checking the write itself also covers a template deleted just before it.
+ */
+function rejectUnknownTemplate(error: { code?: string; constraint?: string }): never {
+  if (error.code === '23503' && error.constraint === 'links_template_id_fkey') {
+    throw httpError(400, 'Template not found');
+  }
+  throw error;
+}
+
+// The length limits are those of the columns in `links`.
 const createLinkSchema = z.object({
   userId: z.string().uuid().optional(),
   templateId: z.string().uuid().optional(),
   originalUrl: z.string().url(),
-  title: z.string().optional(),
+  title: z.string().max(255).optional(),
   description: z.string().optional(),
   // App store URLs (renamed for clarity)
   iosAppStoreUrl: z.string().url().optional(),
@@ -26,13 +39,14 @@ const createLinkSchema = z.object({
   // App deep linking configuration
   appScheme: z.string()
     .regex(/^[a-z][a-z0-9+.-]*$/, 'Invalid URI scheme format (must start with lowercase letter, contain only lowercase letters, numbers, +, ., or -)')
+    .max(255)
     .optional(),
   iosUniversalLink: z.string().url().optional(),
   androidAppLink: z.string().url().optional(),
   deepLinkPath: z.string().optional(),
   deepLinkParameters: z.record(z.string(), z.any()).optional(),
   // Existing fields
-  customCode: z.string().optional(),
+  customCode: z.string().max(20).optional(),
   utmParameters: z.object({
     source: z.string().optional(),
     medium: z.string().optional(),
@@ -45,10 +59,10 @@ const createLinkSchema = z.object({
     devices: z.array(z.enum(['ios', 'android', 'web'])).optional(),
     languages: z.array(z.string()).optional(),
   }).optional(),
-  ogTitle: z.string().optional(),
+  ogTitle: z.string().max(255).optional(),
   ogDescription: z.string().optional(),
   ogImageUrl: z.string().url().optional(),
-  ogType: z.string().optional(),
+  ogType: z.string().max(50).optional(),
   // Launchpad page override. `inherit` follows the workspace setting; `on`
   // serves the page to desktop visitors even when the link has a web
   // destination; `off` never serves it.
@@ -94,6 +108,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string }
   }>) => {
     const { userId } = request.query;
+    requireValidUserId(userId);
 
     let query: string;
     let params: any[];
@@ -143,6 +158,8 @@ export async function linkRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Link not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -168,7 +185,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = result.rows[0];
@@ -183,7 +200,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
 
   // Create link
   fastify.post('/api/links', async (request) => {
-    const data = createLinkSchema.superRefine(oneWindowUnit).parse(request.body);
+    const data = parseRequest(createLinkSchema.superRefine(oneWindowUnit), request.body);
 
     // Generate short code
     let shortCode = data.customCode || generateShortCode();
@@ -246,7 +263,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
         data.attributionWindowMinutes ?? null,
         data.oneInstallPerClick ?? false,
       ]
-    );
+    ).catch(rejectUnknownTemplate);
 
     const link = result.rows[0];
     return {
@@ -265,8 +282,10 @@ export async function linkRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Link not found');
+    requireValidUserId(userId);
 
-    const data = updateLinkSchema.superRefine(oneWindowUnit).parse(request.body);
+    const data = parseRequest(updateLinkSchema.superRefine(oneWindowUnit), request.body);
 
     // Capture current identifiers for cache invalidation after the update
     const oldLinkResult = await db.query(
@@ -299,7 +318,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     });
 
     if (updates.length === 0) {
-      throw new Error('No updates provided');
+      throw httpError(400, 'No updates provided');
     }
 
     updates.push('updated_at = NOW()');
@@ -316,10 +335,10 @@ export async function linkRoutes(fastify: FastifyInstance) {
        ${whereClause}
          RETURNING *`,
       values
-    );
+    ).catch(rejectUnknownTemplate);
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = result.rows[0];
@@ -348,6 +367,8 @@ export async function linkRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Link not found');
+    requireValidUserId(userId);
 
     // Get original link
     let originalLink;
@@ -364,7 +385,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (originalLink.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const link = originalLink.rows[0];
@@ -450,6 +471,8 @@ export async function linkRoutes(fastify: FastifyInstance) {
   }>) => {
     const { id } = request.params;
     const { userId } = request.query;
+    requirePathId(id, 'Link not found');
+    requireValidUserId(userId);
 
     let result;
     if (userId) {
@@ -465,7 +488,7 @@ export async function linkRoutes(fastify: FastifyInstance) {
     }
 
     if (result.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     const deleted = result.rows[0];

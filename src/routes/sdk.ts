@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
+import { parseRequest } from '../lib/http-errors.js';
 import { resolveLinkScope, bareCodeOrderBy, bareCodeScopeFilter, linkCacheKey, isCacheableResolution } from '../lib/link-lookup.js';
 import { withDeadline } from '../lib/redis-deadline.js';
 import { getClientIp } from '../lib/client-ip.js';
@@ -187,7 +188,7 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
       installReferrer: z.unknown().optional(),
     });
 
-    const body = schema.parse(request.body);
+    const body = parseRequest(schema, request.body);
 
     // Trusted IP from connection/proxy headers only; never use body.ipAddress for attribution/fingerprint
     const ipAddress = getClientIp(request);
@@ -392,7 +393,7 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
       sdkVersion: sdkMetadataField,
     });
 
-    const body = schema.parse(request.body);
+    const body = parseRequest(schema, request.body);
 
     /** The stored event this request repeats, if it carries a client event id already recorded. */
     const storedRepeat = async (): Promise<string | null> => {

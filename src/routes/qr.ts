@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
 import { db } from '../lib/database.js';
+import { isUuid } from '../lib/http-errors.js';
 import { withDeadline } from '../lib/redis-deadline.js';
 
 /**
@@ -52,6 +53,10 @@ export async function qrRoutes(fastify: FastifyInstance) {
     // Validate format
     if (!['png', 'svg'].includes(format)) {
       return reply.status(400).send({ error: 'Invalid format. Use "png" or "svg".' });
+    }
+
+    if (!isUuid(id)) {
+      return reply.status(404).send({ error: 'Link not found' });
     }
 
     // Build cache key (the override is part of it so one link can carry several codes)

@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { db } from '../lib/database.js';
+import { httpError, requirePathId, requireValidUserId } from '../lib/http-errors.js';
 
 export async function analyticsRoutes(fastify: FastifyInstance) {
   // Get overall analytics (optionally filtered by userId)
@@ -7,6 +8,7 @@ export async function analyticsRoutes(fastify: FastifyInstance) {
     Querystring: { userId?: string; days?: number }
   }>) => {
     const { userId, days = 30 } = request.query;
+    requireValidUserId(userId);
 
     const userFilter = userId ? 'AND l.user_id = $1' : '';
     const userFilterWhere = userId ? 'WHERE l.user_id = $1' : '';
@@ -134,6 +136,8 @@ export async function analyticsRoutes(fastify: FastifyInstance) {
   }>) => {
     const { linkId } = request.params;
     const { userId, days = 30 } = request.query;
+    requirePathId(linkId, 'Link not found');
+    requireValidUserId(userId);
 
     // Verify link exists (and ownership if userId provided)
     let linkResult;
@@ -150,7 +154,7 @@ export async function analyticsRoutes(fastify: FastifyInstance) {
     }
 
     if (linkResult.rows.length === 0) {
-      throw new Error('Link not found');
+      throw httpError(404, 'Link not found');
     }
 
     // Get analytics for specific link
