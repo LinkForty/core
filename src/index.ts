@@ -1,6 +1,7 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
-import redis from '@fastify/redis';
+import type { FastifyRedis } from '@fastify/redis';
+import { Redis } from 'ioredis';
 import { initializeDatabase, DatabaseOptions } from './lib/database.js';
 import { redirectRoutes, type RedirectRouteOptions } from './routes/redirect.js';
 import { linkRoutes } from './routes/links.js';
@@ -57,6 +58,70 @@ export interface ServerOptions {
   config?: LinkFortyConfig;
 }
 
+/** How long startup waits for Redis before carrying on without it. */
+const REDIS_STARTUP_TIMEOUT_MS = 1000;
+
+/**
+ * Add the Redis client as `fastify.redis`, waiting a short time for it to be
+ * ready. Redis is an optional cache, so one that can't be reached, or refuses the
+ * credentials, is logged and doesn't stop the server: the client keeps
+ * reconnecting, and caching starts once it succeeds. A Redis that doesn't have
+ * the database number in the URL is not used at all.
+ */
+async function connectRedis(fastify: FastifyInstance, url: string): Promise<void> {
+  const client = new Redis(url);
+  const { host, port, path } = client.options;
+  // The path isn't logged: a mistyped URL is read as one, password included.
+  const address = path ? 'the configured socket' : `${host}:${port}`;
+
+  // One warning per outage, not one per reconnect attempt.
+  let warned = false;
+  const warn = (reason: string) => {
+    if (warned) return;
+    warned = true;
+    fastify.log.warn(`Redis at ${address} is not available (${reason}), continuing without the cache`);
+  };
+
+  client.on('ready', () => {
+    warned = false;
+  });
+  client.on('error', (error: NodeJS.ErrnoException & { command?: { name: string } }) => {
+    // After a refused SELECT the client would go on with database 0, where the
+    // keys can belong to another instance, so the connection is dropped. Only a
+    // database number that can't work is final: other refusals, such as too many
+    // clients or a busy script, can pass, so the client reconnects.
+    if (error.command?.name === 'select') {
+      const final = /DB index|cluster mode/i.test(error.message);
+      client.disconnect(!final);
+      // Logged even during an outage, because the client doesn't try again.
+      if (final) warned = false;
+    }
+    // Only text goes to the log, because the error object of a refused AUTH holds
+    // the password. So does the message when Redis doesn't know the command: it
+    // repeats the arguments.
+    warn(error.code ?? error.message.replace(/,? with args beginning with:.*/s, ''));
+  });
+
+  fastify.decorate('redis', client as FastifyRedis);
+  fastify.addHook('onClose', async () => {
+    // While disconnected, quit() is queued behind other commands and can wait
+    // through many reconnect attempts.
+    if (client.status === 'ready') await client.quit();
+    else client.disconnect();
+  });
+
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      warn(`not ready after ${REDIS_STARTUP_TIMEOUT_MS} ms`);
+      resolve();
+    }, REDIS_STARTUP_TIMEOUT_MS);
+    client.once('ready', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 /**
  * Create and configure a LinkForty Fastify server instance.
  *
@@ -79,9 +144,7 @@ export async function createServer(options: ServerOptions = {}) {
 
   // Redis (optional)
   if (options.redis?.url) {
-    await fastify.register(redis, {
-      url: options.redis.url,
-    });
+    await connectRedis(fastify, options.redis.url);
   }
 
   // Database
