@@ -238,7 +238,7 @@ docker inspect --format='{{json .State.Health}}' linkforty | jq
 - `1.6.0` - Specific version
 - `1.6` - Latest patch of minor version
 - `1` - Latest minor of major version
-- `sha-abc123` - Specific commit build
+- `sha-017e049` - Specific commit build
 
 ### Pinning Versions
 
@@ -305,12 +305,23 @@ services:
 
 ## Advanced Configuration
 
-### Multi-Architecture Support
+### Architecture
 
-The published images support both AMD64 and ARM64:
+The published image is `linux/amd64` only. On an ARM64 host, build the image from source:
 ```bash
-# Automatically pulls correct architecture
-docker pull linkforty/core:latest
+git clone https://github.com/linkforty/core.git
+cd core
+docker build -t linkforty-core .
+```
+
+Then use `linkforty-core` in place of `linkforty/core:latest`.
+
+You can also run the published image under emulation, which is slower. Add `--platform linux/amd64` to `docker run`, or set the platform in Compose:
+```yaml
+services:
+  linkforty:
+    image: linkforty/core:latest
+    platform: linux/amd64
 ```
 
 ### Custom Dockerfile
