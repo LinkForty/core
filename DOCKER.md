@@ -305,13 +305,31 @@ services:
 
 ## Advanced Configuration
 
-### Multi-Architecture Support
+### ARM64 Machines
 
-The published images support both AMD64 and ARM64:
-```bash
-# Automatically pulls correct architecture
-docker pull linkforty/core:latest
-```
+The published images are `linux/amd64` only. On an ARM64 machine, such as an Apple silicon Mac, there are two ways to run LinkForty:
+
+- **Build from source (recommended).** The image is built for your machine and runs natively. Follow [Development Mode](#development-mode).
+- **Run the published image under emulation.** This is slower, and Docker needs AMD64 emulation, which Docker Desktop includes. Add `--platform linux/amd64`:
+
+  ```bash
+  docker run -d \
+    --platform linux/amd64 \
+    --name linkforty \
+    -p 3000:3000 \
+    -e DATABASE_URL=postgresql://user:pass@host:5432/db \
+    -e REDIS_URL=redis://host:6379 \
+    linkforty/core:latest
+  ```
+
+  With Docker Compose, set the platform on the `linkforty` service in `docker-compose.yml`:
+
+  ```yaml
+  services:
+    linkforty:
+      image: linkforty/core:latest
+      platform: linux/amd64
+  ```
 
 ### Custom Dockerfile
 
@@ -334,18 +352,27 @@ ENTRYPOINT ["/entrypoint.sh"]
 
 ### Development Mode
 
-Build and run locally:
-```bash
-# Clone repository
-git clone https://github.com/linkforty/core.git
-cd core
+Build the image from source and run it with PostgreSQL and Redis:
 
-# Build image
-docker build -t linkforty-dev .
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/linkforty/core.git
+   cd core
+   ```
 
-# Run with development settings
-docker-compose -f docker-compose.yml up
-```
+2. **Switch the `linkforty` service to the local build.** In `docker-compose.yml`, comment out `image:` and uncomment `build:`:
+   ```yaml
+   linkforty:
+     # image: linkforty/core:latest
+     build:
+       context: .
+       dockerfile: Dockerfile
+   ```
+
+3. **Build and start:**
+   ```bash
+   docker compose up -d --build
+   ```
 
 ## GitHub Actions Auto-Publishing
 
