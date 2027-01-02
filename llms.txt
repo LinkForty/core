@@ -334,7 +334,7 @@ interface Webhook {
 
 ## API Endpoints
 
-All endpoints accept JSON request/response bodies. The `userId` query parameter is optional on all routes — when provided, queries are scoped to that user (multi-tenant mode). When omitted, all records are accessible (single-tenant mode).
+All endpoints accept JSON request/response bodies. The `userId` query parameter is optional on all routes and must be a UUID — when provided, queries are scoped to that user (multi-tenant mode). When omitted, all records are accessible (single-tenant mode).
 
 ### Link Management
 
@@ -350,32 +350,33 @@ curl -X POST http://localhost:3000/api/links \
     "androidAppStoreUrl": "https://play.google.com/store/apps/details?id=com.example.app",
     "webFallbackUrl": "https://example.com/product/789",
     "deepLinkParameters": { "route": "product", "productId": "789" },
-    "utmParameters": { "source": "instagram", "medium": "social", "campaign": "summer" },
-    "templateId": "550e8400-e29b-41d4-a716-446655440000"
+    "utmParameters": { "source": "instagram", "medium": "social", "campaign": "summer" }
   }'
 ```
 
-Response (201):
+`templateId` is optional and must be the `id` of an existing template.
+
+Response (200), shortened; the full response has every column of the link:
 
 ```json
 {
   "id": "uuid",
-  "shortCode": "abc12345",
-  "originalUrl": "https://example.com/product/789",
+  "short_code": "abc12345",
+  "original_url": "https://example.com/product/789",
   "title": "Summer Campaign",
   "deepLinkParameters": { "route": "product", "productId": "789" },
   "utmParameters": { "source": "instagram", "medium": "social", "campaign": "summer" },
-  "isActive": true,
+  "is_active": true,
   "clickCount": 0,
-  "createdAt": "2025-01-15T10:30:00Z",
-  "updatedAt": "2025-01-15T10:30:00Z"
+  "created_at": "2025-01-15T10:30:00Z",
+  "updated_at": "2025-01-15T10:30:00Z"
 }
 ```
 
 #### GET /api/links — List Links
 
 ```bash
-curl "http://localhost:3000/api/links?userId=optional-user-id"
+curl "http://localhost:3000/api/links"
 ```
 
 #### GET /api/links/:id — Get Link
