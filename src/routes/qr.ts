@@ -54,52 +54,8 @@ export async function qrRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: 'Invalid format. Use "png" or "svg".' });
     }
 
-    // Build cache key (the override is part of it so one link can carry several codes)
-    const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${urlOverride || 'default'}`;
-
-    // Try to get from cache
-    let cacheTimedOut = false;
-    if (fastify.redis) {
-      const startedAt = Date.now();
-      const lookup = await withDeadline(() => fastify.redis.get(cacheKey));
-      if (lookup.ok) {
-        const cached = lookup.value;
-        if (cached) {
-          fastify.log.info(`QR code cache hit: ${cacheKey}`);
-
-          if (format === 'png') {
-            // Cached PNG is base64
-            const buffer = Buffer.from(cached, 'base64');
-            return reply
-              .type('image/png')
-              .header('Cache-Control', 'public, max-age=86400') // 24 hours
-              .send(buffer);
-          } else {
-            // Cached SVG is text
-            return reply
-              .type('image/svg+xml')
-              .header('Cache-Control', 'public, max-age=86400')
-              .send(cached);
-          }
-        }
-      } else if (lookup.timedOut) {
-        cacheTimedOut = true;
-        fastify.log.warn(`Redis QR cache lookup timed out after ${Date.now() - startedAt} ms`);
-      } else {
-        fastify.log.warn('Redis QR cache lookup failed');
-      }
-    }
-
-    // Cache for 24 hours. The response doesn't wait for the write, and a Redis
-    // that didn't answer the read isn't sent one: images would queue in memory.
-    const cacheImage = (encode: () => string) => {
-      if (!fastify.redis || cacheTimedOut) return;
-      void withDeadline(() => fastify.redis.setex(cacheKey, 86400, encode())).then((write) => {
-        if (!write.ok && !write.timedOut) fastify.log.warn('Failed to cache QR code');
-      });
-    };
-
-    // Get link from database
+    // Get link from database before the cache lookup, so a deleted or disabled
+    // link is a 404 even while its image is still cached
     const result = await db.query(
       'SELECT short_code, original_url FROM links WHERE id = $1 AND is_active = true',
       [id]
@@ -126,6 +82,56 @@ export async function qrRoutes(fastify: FastifyInstance) {
         : link.original_url;
     }
 
+    // The name offered when the image is saved, cached or not
+    const contentDisposition = `inline; filename="qr-${link.short_code || 'code'}.${format}"`;
+
+    // Build cache key (the encoded address is part of it, so each host or override has its own image)
+    const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${shortUrl}`;
+
+    // Try to get from cache
+    let cacheTimedOut = false;
+    if (fastify.redis) {
+      const startedAt = Date.now();
+      const lookup = await withDeadline(() => fastify.redis.get(cacheKey));
+      if (lookup.ok) {
+        const cached = lookup.value;
+        if (cached) {
+          fastify.log.info(`QR code cache hit: ${cacheKey}`);
+
+          if (format === 'png') {
+            // Cached PNG is base64
+            const buffer = Buffer.from(cached, 'base64');
+            return reply
+              .type('image/png')
+              .header('Cache-Control', 'public, max-age=86400') // 24 hours
+              .header('Content-Disposition', contentDisposition)
+              .send(buffer);
+          } else {
+            // Cached SVG is text
+            return reply
+              .type('image/svg+xml')
+              .header('Cache-Control', 'public, max-age=86400')
+              .header('Content-Disposition', contentDisposition)
+              .send(cached);
+          }
+        }
+      } else if (lookup.timedOut) {
+        cacheTimedOut = true;
+        fastify.log.warn(`Redis QR cache lookup timed out after ${Date.now() - startedAt} ms`);
+      } else {
+        fastify.log.warn('Redis QR cache lookup failed');
+      }
+    }
+
+    // Cache for 24 hours. The response doesn't wait for the write, and a Redis
+    // that didn't answer the read isn't sent one: images would queue in memory.
+    const cacheImage = (encode: () => string) => {
+      if (!fastify.redis || cacheTimedOut) return;
+      void withDeadline(() => fastify.redis.setex(cacheKey, 86400, encode())).then((write) => {
+        if (!write.ok && !write.timedOut) fastify.log.warn('Failed to cache QR code');
+      });
+    };
+
     try {
       // QR code options
       const options = {
@@ -148,7 +154,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         return reply
           .type('image/png')
           .header('Cache-Control', 'public, max-age=86400')
-          .header('Content-Disposition', `inline; filename="qr-${link.short_code || 'code'}.png"`)
+          .header('Content-Disposition', contentDisposition)
           .send(buffer);
       } else {
         // Generate SVG as string
@@ -163,7 +169,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         return reply
           .type('image/svg+xml')
           .header('Cache-Control', 'public, max-age=86400')
-          .header('Content-Disposition', `inline; filename="qr-${link.short_code || 'code'}.svg"`)
+          .header('Content-Disposition', contentDisposition)
           .send(svg);
       }
     } catch (error: any) {

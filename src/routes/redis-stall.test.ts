@@ -100,12 +100,14 @@ beforeEach(() => {
 
 afterEach(close);
 
+// `lookups`: link queries for two requests with a working cache. The QR routes
+// check the link on every request and cache only the image.
 describe.each([
-  { name: 'redirect', url: '/abc123', status: 302, ttl: 300 },
-  { name: 'SDK resolve', url: '/api/sdk/v1/resolve/abc123', status: 200, ttl: 300 },
-  { name: 'QR code as PNG', url: `/api/links/${ID}/qr?format=png`, status: 200, ttl: 86400 },
-  { name: 'QR code as SVG', url: `/api/links/${ID}/qr?format=svg`, status: 200, ttl: 86400 },
-])('$name', ({ url, status, ttl }) => {
+  { name: 'redirect', url: '/abc123', status: 302, ttl: 300, lookups: 1 },
+  { name: 'SDK resolve', url: '/api/sdk/v1/resolve/abc123', status: 200, ttl: 300, lookups: 1 },
+  { name: 'QR code as PNG', url: `/api/links/${ID}/qr?format=png`, status: 200, ttl: 86400, lookups: 2 },
+  { name: 'QR code as SVG', url: `/api/links/${ID}/qr?format=svg`, status: 200, ttl: 86400, lookups: 2 },
+])('$name', ({ url, status, ttl, lookups }) => {
   it('answers from the database when the cache read never settles, and writes nothing back', async () => {
     const expected = await withoutRedis(url);
     expect(expected.status).toBe(status);
@@ -152,7 +154,7 @@ describe.each([
     const second = await timed(url);
 
     expect(visible(second.res)).toEqual(visible(first.res));
-    expect(linkLookups()).toBe(1);
+    expect(linkLookups()).toBe(lookups);
     expect(setex).toHaveBeenCalledTimes(1);
     expect(setex).toHaveBeenCalledWith(expect.any(String), ttl, expect.any(String));
   });
