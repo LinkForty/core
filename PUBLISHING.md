@@ -8,7 +8,7 @@ Every push to `main`, including a merged pull request, starts the [release workf
 
 The commit types decide whether a version is published and which part of the version number goes up. The [Semantic Versioning table](.github/CI_CD_SETUP.md#semantic-versioning) lists them; the rules themselves are `releaseRules` in [`.releaserc.json`](.releaserc.json).
 
-A merge with only `chore`, `test`, `build` or `ci` commits publishes nothing, unless one of them has a `BREAKING CHANGE:` footer. That footer makes a major release with any commit type.
+A merge with only `chore`, `test`, `build` or `ci` commits publishes nothing, unless one of them is marked as breaking, with `!` before the colon (`build!:`) or a `BREAKING CHANGE:` footer. Either one makes a major release with any commit type.
 
 ## What a release produces
 
