@@ -54,7 +54,7 @@ docker run -d \
 
 ## Image Details
 
-- **Architectures:** linux/amd64, linux/arm64
+- **Architecture:** linux/amd64. On ARM64, see [ARM64 Machines](https://github.com/LinkForty/core/blob/main/DOCKER.md#arm64-machines)
 - **Base:** Node.js 22 Alpine
 - **Security:** Non-root user, SBOM + Provenance attestations
 - **Health checks:** Built-in
