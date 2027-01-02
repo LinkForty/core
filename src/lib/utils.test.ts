@@ -6,6 +6,7 @@ import {
   detectDevice,
   getLocationFromIP,
   resolveClickUtms,
+  clickEventUtms,
   extractLinkParams,
 } from './utils';
 
@@ -185,6 +186,47 @@ describe('getLocationFromIP', () => {
       // Has a mapped name
       expect(typeof result.countryName).toBe('string');
     }
+  });
+});
+
+describe('clickEventUtms', () => {
+  type LinkUtms = Record<string, string> | null | undefined;
+  const eventUtms = (query: Record<string, string>, link: LinkUtms) =>
+    clickEventUtms(link, resolveClickUtms(query, link));
+
+  it("lets the tapped URL win per key and keeps the link's other values", () => {
+    expect(eventUtms({ utm_source: 'email' }, { source: 'web', campaign: 'spring', term: 'shoes', content: 'hero' }))
+      .toEqual({ source: 'email', campaign: 'spring', term: 'shoes', content: 'hero' });
+  });
+
+  it("returns the link's own values when the URL has none", () => {
+    expect(eventUtms({}, { source: 'web', medium: 'social', campaign: 'spring', term: 'shoes' }))
+      .toEqual({ source: 'web', medium: 'social', campaign: 'spring', term: 'shoes' });
+  });
+
+  it('leaves out a blank link value and trims a padded one', () => {
+    expect(eventUtms({}, { source: ' web ', campaign: ' ' })).toStrictEqual({ source: 'web' });
+  });
+
+  it("does not modify the link's object", () => {
+    const link = { source: 'web', campaign: '', term: 'shoes' };
+    const result = eventUtms({ utm_source: 'email' }, link);
+    expect(result).not.toBe(link);
+    expect(link).toEqual({ source: 'web', campaign: '', term: 'shoes' });
+  });
+
+  it('returns an empty object for a link whose UTMs are empty', () => {
+    expect(eventUtms({}, {})).toStrictEqual({});
+  });
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['an array', ['x'] as unknown as LinkUtms],
+    ['a JSON string', '{"source":"x"}' as unknown as LinkUtms],
+  ])('uses only the URL values when the link value is %s', (_label, link) => {
+    expect(eventUtms({}, link)).toBeUndefined();
+    expect(eventUtms({ utm_medium: 'email' }, link)).toStrictEqual({ medium: 'email' });
   });
 });
 

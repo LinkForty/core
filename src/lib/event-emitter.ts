@@ -33,7 +33,8 @@ export interface ClickEventData {
   redirectReason: string;
   targetingMatched: boolean;
 
-  // UTM parameters
+  // The link's UTM parameters, with source, medium and campaign as the click row
+  // stores them: a value on the tapped URL wins over the link's own.
   utmParameters?: {
     source?: string;
     medium?: string;

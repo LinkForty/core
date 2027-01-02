@@ -14,7 +14,7 @@ import {
 import { toDeepLinkPayload } from '../lib/deep-link-payload.js';
 import { findWebhooksForLink, triggerWebhooks } from '../lib/webhook.js';
 import { evaluateLinkSafety, createOwnerSuspensionSelect } from '../lib/link-safety.js';
-import { parseUserAgent, getLocationFromIP, detectDevice, resolveClickUtms } from '../lib/utils.js';
+import { parseUserAgent, getLocationFromIP, detectDevice, resolveClickUtms, clickEventUtms } from '../lib/utils.js';
 import { emitClickEvent } from '../lib/event-emitter.js';
 import { classifyBot, edgeBotSignal, isSdkRequest } from '../lib/bot-detection.js';
 
@@ -864,7 +864,7 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
           redirectUrl: '',
           redirectReason: 'sdk_resolve',
           targetingMatched: true,
-          utmParameters: link.utm_parameters || undefined,
+          utmParameters: clickEventUtms(link.utm_parameters, { utmSource, utmMedium, utmCampaign }),
           referer: referrer || undefined,
           language: fpLanguage,
           isBot,
