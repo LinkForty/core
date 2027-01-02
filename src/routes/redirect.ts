@@ -417,19 +417,27 @@ export async function redirectRoutes(
   }
 
   /**
-   * A bare code on an organization's host resolves only that organization's
-   * links. When another organization has the code, log it. Never fails the
-   * response.
+   * A URL on an organization's host resolves only that organization's links.
+   * When another organization has a link with the code (and, for a template URL,
+   * the slug), log it. Never fails the response.
    */
-  async function logOtherOrganizationCode(shortCode: string, scope: string): Promise<void> {
+  async function logOtherOrganizationCode(shortCode: string, scope: string, templateSlug?: string): Promise<void> {
     try {
-      const other = await db.query(
-        'SELECT 1 FROM links WHERE short_code = $1 AND organization_id IS DISTINCT FROM $2::uuid LIMIT 1',
-        [shortCode, scope]
-      );
+      const other = templateSlug
+        ? await db.query(
+            `SELECT 1 FROM links l
+             INNER JOIN link_templates t ON t.id = l.template_id
+             WHERE l.short_code = $1 AND l.organization_id IS DISTINCT FROM $2::uuid AND t.slug = $3
+             LIMIT 1`,
+            [shortCode, scope, templateSlug]
+          )
+        : await db.query(
+            'SELECT 1 FROM links WHERE short_code = $1 AND organization_id IS DISTINCT FROM $2::uuid LIMIT 1',
+            [shortCode, scope]
+          );
       if (other.rows.length > 0) logOtherOrganizationLink(shortCode, scope);
     } catch (error) {
-      fastify.log.warn({ err: error }, 'Bare code ownership check failed');
+      fastify.log.warn({ err: error }, 'Link ownership check failed');
     }
   }
 
@@ -444,9 +452,9 @@ export async function redirectRoutes(
   async function handleRedirect(request: any, reply: any, shortCode: string, templateSlug?: string) {
     let linkData: string | null = null;
 
-    // The organization the request's host belongs to, if any. A bare code is
-    // looked up only within it; a template URL names its link outright, and is
-    // checked against it below (lib/link-lookup.ts).
+    // The organization the request's host belongs to, if any. Both URL forms are
+    // looked up only within it (lib/link-lookup.ts). `scope` is the organization
+    // in the cache key; a template URL's key has none.
     const hostScope = await resolveLinkScope(request, (error) => fastify.log.warn({ err: error }, 'Link scope resolver failed'));
     const scope = templateSlug ? null : hostScope;
     const cacheKey = linkCacheKey(shortCode, templateSlug, scope);
@@ -458,6 +466,11 @@ export async function redirectRoutes(
       const cached = await withDeadline(() => fastify.redis.get(cacheKey));
       if (cached.ok) {
         linkData = cached.value;
+        // A template URL's key names no organization, so the entry can be another
+        // organization's link. That is a miss: look up this organization's own.
+        if (linkData && templateSlug && hostScope && JSON.parse(linkData).organization_id !== hostScope) {
+          linkData = null;
+        }
       } else if (cached.timedOut) {
         cacheTimedOut = true;
         fastify.log.warn(`Redis cache lookup timed out after ${Date.now() - startedAt} ms, falling back to database`);
@@ -485,9 +498,11 @@ export async function redirectRoutes(
           WHERE l.short_code = $1 AND t.slug = $2
           AND (l.is_active = true OR l.disabled_at IS NOT NULL)
           AND (l.expires_at IS NULL OR l.expires_at > NOW())
+          ${bareCodeScopeFilter(hostScope ? '$3' : undefined)}
+          ${bareCodeOrderBy()}
           LIMIT 1
         `;
-        params = [shortCode, templateSlug];
+        params = hostScope ? [shortCode, templateSlug, hostScope] : [shortCode, templateSlug];
       } else {
         // Legacy URL: just lookup by short code
         // Also fetch template settings and org settings for URL fallback chain
@@ -510,7 +525,7 @@ export async function redirectRoutes(
       const result = await db.query(query, params);
 
       if (result.rows.length === 0) {
-        if (scope) await logOtherOrganizationCode(shortCode, scope);
+        if (hostScope) await logOtherOrganizationCode(shortCode, hostScope, templateSlug);
         return sendNotFound(request, reply, 'unknown', null, hostScope);
       }
 
@@ -530,7 +545,7 @@ export async function redirectRoutes(
     const link = JSON.parse(linkData);
 
     // An organization's host serves only that organization's links, whichever
-    // URL form names them. Checked after the cache read, which is shared by hosts.
+    // URL form names them. The lookup already ensures it; this is a second guard.
     if (hostScope && link.organization_id !== hostScope) {
       logOtherOrganizationLink(shortCode, hostScope);
       // Indistinguishable from a code that doesn't exist, and the row is not
