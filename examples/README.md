@@ -31,11 +31,10 @@ The API will be available at `http://localhost:3000`
 # Health check
 curl http://localhost:3000/health
 
-# Create a test link (you'll need a userId first)
+# Create a test link
 curl -X POST http://localhost:3000/api/links \
   -H "Content-Type: application/json" \
   -d '{
-    "userId": "test-user",
     "originalUrl": "https://example.com",
     "title": "My First Link"
   }'
@@ -250,17 +249,18 @@ server {
 
 ## API Usage Examples
 
+`userId` is optional, must be a UUID, and limits a request to that user's links.
+
 ### Create a Link
 
 ```bash
 curl -X POST http://localhost:3000/api/links \
   -H "Content-Type: application/json" \
   -d '{
-    "userId": "user-123",
     "originalUrl": "https://example.com/product",
     "title": "Product Page",
-    "iosUrl": "myapp://product/123",
-    "androidUrl": "myapp://product/123",
+    "appScheme": "myapp",
+    "deepLinkPath": "/product/123",
     "utmParameters": {
       "source": "twitter",
       "medium": "social",
@@ -270,16 +270,24 @@ curl -X POST http://localhost:3000/api/links \
   }'
 ```
 
+### Test Redirect
+
+```bash
+curl -I http://localhost:3000/product-launch
+```
+
 ### Get All Links
 
 ```bash
-curl "http://localhost:3000/api/links?userId=user-123"
+curl http://localhost:3000/api/links
 ```
 
 ### Update a Link
 
+Replace `link-id` with the `id` from the create response.
+
 ```bash
-curl -X PUT "http://localhost:3000/api/links/link-id?userId=user-123" \
+curl -X PUT http://localhost:3000/api/links/link-id \
   -H "Content-Type: application/json" \
   -d '{
     "title": "Updated Title",
@@ -291,16 +299,10 @@ curl -X PUT "http://localhost:3000/api/links/link-id?userId=user-123" \
 
 ```bash
 # Overview
-curl "http://localhost:3000/api/analytics/overview?userId=user-123&days=30"
+curl "http://localhost:3000/api/analytics/overview?days=30"
 
 # Link-specific
-curl "http://localhost:3000/api/analytics/links/link-id?userId=user-123&days=7"
-```
-
-### Test Redirect
-
-```bash
-curl -I http://localhost:3000/product-launch
+curl "http://localhost:3000/api/analytics/links/link-id?days=7"
 ```
 
 ## Troubleshooting
