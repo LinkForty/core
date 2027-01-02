@@ -82,6 +82,9 @@ export async function qrRoutes(fastify: FastifyInstance) {
         : link.original_url;
     }
 
+    // The name offered when the image is saved, cached or not
+    const contentDisposition = `inline; filename="qr-${link.short_code || 'code'}.${format}"`;
+
     // Build cache key (the encoded address is part of it, so each host or override has its own image)
     const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${shortUrl}`;
 
@@ -101,12 +104,14 @@ export async function qrRoutes(fastify: FastifyInstance) {
             return reply
               .type('image/png')
               .header('Cache-Control', 'public, max-age=86400') // 24 hours
+              .header('Content-Disposition', contentDisposition)
               .send(buffer);
           } else {
             // Cached SVG is text
             return reply
               .type('image/svg+xml')
               .header('Cache-Control', 'public, max-age=86400')
+              .header('Content-Disposition', contentDisposition)
               .send(cached);
           }
         }
@@ -149,7 +154,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         return reply
           .type('image/png')
           .header('Cache-Control', 'public, max-age=86400')
-          .header('Content-Disposition', `inline; filename="qr-${link.short_code || 'code'}.png"`)
+          .header('Content-Disposition', contentDisposition)
           .send(buffer);
       } else {
         // Generate SVG as string
@@ -164,7 +169,7 @@ export async function qrRoutes(fastify: FastifyInstance) {
         return reply
           .type('image/svg+xml')
           .header('Cache-Control', 'public, max-age=86400')
-          .header('Content-Disposition', `inline; filename="qr-${link.short_code || 'code'}.svg"`)
+          .header('Content-Disposition', contentDisposition)
           .send(svg);
       }
     } catch (error: any) {

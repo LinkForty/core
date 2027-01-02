@@ -147,6 +147,10 @@ describe('GET /api/links/:id/qr with a Redis cache', () => {
 
     expect(second.statusCode).toBe(200);
     expect(second.rawPayload).toEqual(first.rawPayload);
+    expect(first.headers['content-disposition']).toBe(`inline; filename="qr-abc123.${format}"`);
+    for (const header of ['content-type', 'cache-control', 'content-disposition']) {
+      expect(second.headers[header]).toBe(first.headers[header]);
+    }
     expect(setex).toHaveBeenCalledTimes(1);
     expect(setex).toHaveBeenCalledWith(expect.any(String), 86400, expect.any(String));
   });
