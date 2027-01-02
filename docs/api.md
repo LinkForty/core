@@ -154,6 +154,8 @@ POST   /api/webhooks/:id/test?userId=user-uuid
 
 Events: `click_event`, `install_event`, `conversion_event`, `sdk_event`. Payloads are HMAC SHA-256 signed.
 
+`click_event` webhooks are sent for bot clicks too. `data.isBot` tells them apart: `true` for a click classified as a bot or link previewer, `false` otherwise. The analytics endpoints count only clicks with `isBot` false.
+
 Which webhooks hear about a link: one with an `organization_id` receives events for every link in that organization; one without receives events for links created by its `user_id`; one with neither receives events for links that have neither. To keep a delivery log, pass a function to `setWebhookDeliveryLogger()`. It is called with the webhook id, the attempt's result and the payload sent.
 
 ## Mobile SDK Endpoints

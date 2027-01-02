@@ -123,6 +123,8 @@ export interface ClickEvent {
   utmMedium?: string;
   utmCampaign?: string;
   referrer?: string;
+  /** Whether the click was classified as a bot or link previewer. */
+  isBot?: boolean;
 }
 
 export interface CreateLinkRequest {

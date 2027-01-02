@@ -472,6 +472,8 @@ Response includes auto-generated `secret` for HMAC verification.
 #### DELETE /api/webhooks/:id — Delete Webhook
 #### POST /api/webhooks/:id/test — Send Test Payload
 
+`click_event` webhooks are sent for bot clicks too. `data.isBot` tells them apart: `true` for a click classified as a bot or link previewer, `false` otherwise. The analytics endpoints count only clicks with `isBot` false.
+
 **Webhook signature verification:**
 
 ```typescript
