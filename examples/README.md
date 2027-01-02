@@ -78,13 +78,13 @@ npm install @linkforty/core
 
 Using Docker:
 ```bash
-docker run -d --name postgres -p 5432:5432 \
+docker run -d --name postgres -p 127.0.0.1:5432:5432 \
   -e POSTGRES_DB=linkforty \
   -e POSTGRES_USER=linkforty \
   -e POSTGRES_PASSWORD=changeme \
   postgres:15-alpine
 
-docker run -d --name redis -p 6379:6379 \
+docker run -d --name redis -p 127.0.0.1:6379:6379 \
   redis:7-alpine
 ```
 
@@ -94,8 +94,8 @@ Or install locally using your package manager.
 
 ```bash
 # Set environment variables
-export DATABASE_URL=postgresql://linkforty:changeme@localhost:5432/linkforty
-export REDIS_URL=redis://localhost:6379
+export DATABASE_URL=postgresql://linkforty:changeme@127.0.0.1:5432/linkforty
+export REDIS_URL=redis://127.0.0.1:6379
 export PORT=3000
 
 # Run the server
@@ -155,10 +155,10 @@ import { createServer } from '@linkforty/core';
 async function start() {
   const server = await createServer({
     database: {
-      url: 'postgresql://linkforty:changeme@localhost:5432/linkforty'
+      url: 'postgresql://linkforty:changeme@127.0.0.1:5432/linkforty'
     },
     redis: {
-      url: 'redis://localhost:6379'
+      url: 'redis://127.0.0.1:6379'
     }
   });
 
@@ -177,8 +177,8 @@ start().catch((error) => {
 Create a `.env` file:
 
 ```bash
-DATABASE_URL=postgresql://linkforty:changeme@localhost:5432/linkforty
-REDIS_URL=redis://localhost:6379
+DATABASE_URL=postgresql://linkforty:changeme@127.0.0.1:5432/linkforty
+REDIS_URL=redis://127.0.0.1:6379
 PORT=3000
 NODE_ENV=development
 CORS_ORIGIN=*
