@@ -12,11 +12,23 @@ import { subscribeToClickEvents, type ClickEventData } from '../lib/event-emitte
 
 const LINK_ID = '00000000-0000-0000-0000-0000000000aa';
 
-function mockDb(utmParameters: Record<string, string> | null = null) {
+const WEBHOOK = {
+  id: 'wh-1',
+  url: 'https://hooks.example.com/clicks',
+  secret: 'test-secret',
+  events: ['click_event'],
+  is_active: true,
+  retry_count: 1,
+  timeout_ms: 1000,
+  headers: {},
+};
+
+function mockDb(utmParameters: Record<string, string> | null = null, webhooks: unknown[] = []) {
   query.mockReset();
   query.mockImplementation(async (sql: string) => {
     if (/information_schema\.columns/i.test(sql)) return { rows: [{ x: 1 }], rowCount: 1 };
     if (/INSERT INTO click_events/i.test(sql)) return { rows: [{ id: 'click-1' }], rowCount: 1 };
+    if (/INNER JOIN webhooks/i.test(sql)) return { rows: webhooks, rowCount: webhooks.length };
     if (/FROM links/i.test(sql)) {
       return {
         rows: [{
@@ -119,6 +131,63 @@ describe('SDK resolve click UTMs', () => {
     await app.inject({ method: 'GET', url: '/api/sdk/v1/resolve/utm003', headers: SDK_HEADERS });
 
     expect(await storedUtms()).toEqual({ source: null, medium: null, campaign: null });
+  });
+});
+
+describe('SDK resolve click webhook UTMs', () => {
+  const SDK_HEADERS = { 'user-agent': 'okhttp/4.12.0', 'x-linkforty-sdk': 'android/1.9.0' };
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response('ok'));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** The `data` of the click_event webhook the resolve delivered. */
+  async function deliveredClick(): Promise<Record<string, unknown>> {
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchMock.mock.calls[0] as [string, { body: string }];
+    expect(url).toBe(WEBHOOK.url);
+    const payload = JSON.parse(init.body);
+    expect(payload.event).toBe('click_event');
+    return payload.data;
+  }
+
+  it("carries the link's UTMs, as stored on the click", async () => {
+    mockDb({ source: 'newsletter', medium: 'email', campaign: 'spring' }, [WEBHOOK]);
+
+    await app.inject({ method: 'GET', url: '/api/sdk/v1/resolve/utm001', headers: SDK_HEADERS });
+
+    const data = await deliveredClick();
+    expect(data).toMatchObject({ id: 'click-1', utmSource: 'newsletter', utmMedium: 'email', utmCampaign: 'spring' });
+    expect(await storedUtms()).toEqual({ source: data.utmSource, medium: data.utmMedium, campaign: data.utmCampaign });
+  });
+
+  it('carries a UTM from the tapped URL over the stored one, as stored on the click', async () => {
+    mockDb({ source: 'newsletter', medium: 'email', campaign: 'spring' }, [WEBHOOK]);
+
+    await app.inject({ method: 'GET', url: '/api/sdk/v1/resolve/utm002?utm_source=braze', headers: SDK_HEADERS });
+
+    const data = await deliveredClick();
+    expect(data).toMatchObject({ utmSource: 'braze', utmMedium: 'email', utmCampaign: 'spring' });
+    expect(await storedUtms()).toEqual({ source: data.utmSource, medium: data.utmMedium, campaign: data.utmCampaign });
+  });
+
+  it('leaves the UTM fields out for a link without any', async () => {
+    mockDb(null, [WEBHOOK]);
+
+    await app.inject({ method: 'GET', url: '/api/sdk/v1/resolve/utm003', headers: SDK_HEADERS });
+
+    const data = await deliveredClick();
+    expect(data.id).toBe('click-1');
+    expect(data).not.toHaveProperty('utmSource');
+    expect(data).not.toHaveProperty('utmMedium');
+    expect(data).not.toHaveProperty('utmCampaign');
   });
 });
 

@@ -891,6 +891,9 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
               latitude,
               longitude,
               timezone,
+              utmSource,
+              utmMedium,
+              utmCampaign,
               referrer,
             };
 
