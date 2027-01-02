@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
 import { resolveLinkScope, bareCodeOrderBy, bareCodeScopeFilter, linkCacheKey, isCacheableResolution } from '../lib/link-lookup.js';
+import { withDeadline } from '../lib/redis-deadline.js';
 import { getClientIp } from '../lib/client-ip.js';
 import {
   recordInstallEvent,
@@ -669,10 +670,16 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
     const cacheKey = linkCacheKey(shortCode, templateSlug, scope);
 
     // Try Redis cache first
+    let cacheTimedOut = false;
     if (fastify.redis) {
-      try {
-        linkData = await fastify.redis.get(cacheKey);
-      } catch (error) {
+      const startedAt = Date.now();
+      const cached = await withDeadline(() => fastify.redis.get(cacheKey));
+      if (cached.ok) {
+        linkData = cached.value;
+      } else if (cached.timedOut) {
+        cacheTimedOut = true;
+        fastify.log.warn(`Redis cache lookup timed out after ${Date.now() - startedAt} ms, falling back to database`);
+      } else {
         fastify.log.warn('Redis cache lookup failed, falling back to database');
       }
     }
@@ -717,15 +724,16 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
         return reply.status(404).send({ error: 'Link not found' });
       }
 
-      linkData = JSON.stringify(result.rows[0]);
+      const row = JSON.stringify(result.rows[0]);
+      linkData = row;
 
-      // Cache for 5 minutes
-      if (fastify.redis && isCacheableResolution(result.rows[0], templateSlug, scope)) {
-        try {
-          await fastify.redis.setex(cacheKey, 300, linkData);
-        } catch (error) {
-          fastify.log.warn('Redis cache set failed');
-        }
+      // Cache for 5 minutes. The response doesn't wait for the write, and a Redis
+      // that didn't answer the read isn't sent one: it would queue, and could land
+      // after a later invalidation.
+      if (fastify.redis && !cacheTimedOut && isCacheableResolution(result.rows[0], templateSlug, scope)) {
+        void withDeadline(() => fastify.redis.setex(cacheKey, 300, row)).then((write) => {
+          if (!write.ok && !write.timedOut) fastify.log.warn('Redis cache set failed');
+        });
       }
     }
 

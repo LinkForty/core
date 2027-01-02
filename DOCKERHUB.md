@@ -64,16 +64,16 @@ docker run -d \
 | Tag | Description |
 |-----|-------------|
 | `latest` | Latest stable release |
-| `v1.6.1` | Specific version (recommended for production) |
-| `v1.6` | Latest patch of minor version |
-| `v1` | Latest minor of major version |
+| `1.6.0` | Specific version (recommended for production) |
+| `1.6` | Latest patch of minor version |
+| `1` | Latest minor of major version |
 
 **Pin versions in production:**
 
 ```yaml
 services:
   linkforty:
-    image: linkforty/core:v1.6.1
+    image: linkforty/core:1.6.0
 ```
 
 ## Docker Compose (Full Stack)

@@ -1,4 +1,5 @@
 import { linkCacheKey } from './link-lookup.js';
+import { withDeadline } from './redis-deadline.js';
 
 /**
  * Invalidate the Redis cache entries used by the redirect and SDK resolve
@@ -14,12 +15,10 @@ export async function invalidateLinkResolutionCache(
   organizationId?: string | null,
 ): Promise<void> {
   if (!redis) return;
-  try {
-    const keys = [linkCacheKey(shortCode)];
-    if (templateSlug) keys.push(linkCacheKey(shortCode, templateSlug));
-    if (organizationId) keys.push(linkCacheKey(shortCode, null, organizationId));
-    await redis.del(...keys);
-  } catch {
-    // Swallow — a cache miss on the next read is self-healing.
-  }
+  const keys = [linkCacheKey(shortCode)];
+  if (templateSlug) keys.push(linkCacheKey(shortCode, templateSlug));
+  if (organizationId) keys.push(linkCacheKey(shortCode, null, organizationId));
+  // The outcome is ignored: entries that survive a failed delete expire with
+  // their TTL. One that misses the deadline stays queued and can still run.
+  await withDeadline(() => redis.del(...keys));
 }

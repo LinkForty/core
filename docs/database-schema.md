@@ -79,7 +79,7 @@ The redirect, SDK resolve and preview routes all use it. A resolver that throws 
 | utm_campaign | VARCHAR(255) | UTM campaign                 |
 | referrer     | TEXT         | Referrer URL                 |
 | is_bot       | BOOLEAN      | Automated traffic, excluded from human analytics |
-| bot_reason   | VARCHAR(16)  | Why: `edge`, `method`, `ua` or `email_scanner` |
+| bot_reason   | VARCHAR(16)  | Why: `edge`, `method`, `ua`, `forged_ua` or `email_scanner` |
 | opened_app   | BOOLEAN      | The click opened an app already installed: the SDK resolved the link (Universal Link, App Link or custom scheme). False for browser clicks |
 
 ## Device Fingerprints Table

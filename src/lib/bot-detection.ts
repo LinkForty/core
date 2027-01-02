@@ -20,12 +20,15 @@ import { isEmailScanner } from './scanner-detection.js';
  *              Skipped for SDK requests: an SDK's user agent is the app's HTTP
  *              library (`okhttp/…` on Android), which `isbot` lists as a client
  *              library, and it says nothing about who opened the link.
- *   4. email_scanner — a desktop browser user agent from a cloud provider's
+ *   4. forged_ua — an iPhone, iPad or iPod user agent whose WebKit version no
+ *              real iOS browser sends (see isForgedIosUserAgent). Skipped for
+ *              SDK requests.
+ *   5. email_scanner — a desktop browser user agent from a cloud provider's
  *              network: a mail security service opening every link in a
  *              delivered message (lib/scanner-detection.ts). Only active when
  *              the instance supplies an ASN database. Skipped for SDK requests.
  */
-export type BotReason = 'edge' | 'method' | 'ua' | 'email_scanner';
+export type BotReason = 'edge' | 'method' | 'ua' | 'forged_ua' | 'email_scanner';
 
 export interface BotClassification {
   isBot: boolean;
@@ -33,6 +36,41 @@ export interface BotClassification {
 }
 
 const NON_HUMAN_METHODS = new Set(['HEAD', 'OPTIONS']);
+
+/**
+ * The lowest WebKit major version a real browser on iOS 12 or later reports.
+ *
+ * Every browser on iOS runs the system WebKit, and since iOS 11.3 its user
+ * agent has reported `AppleWebKit/605.1.15` whatever the actual engine
+ * version: Safari, Chrome, Firefox and in-app browsers alike. A user agent
+ * that claims iOS 12 or later with an older WebKit was written by hand.
+ */
+export const IOS_MIN_WEBKIT_MAJOR = 605;
+
+const IOS_DEVICE = /\b(iPhone|iPad|iPod)\b/;
+const IOS_MAJOR = /\bOS (\d+)_/;
+const WEBKIT_MAJOR = /\bAppleWebKit\/(\d+)/;
+
+/**
+ * Whether a user agent claims to be a browser on iOS 12 or later but reports
+ * a WebKit version older than any such browser sends.
+ *
+ * Only versions below IOS_MIN_WEBKIT_MAJOR count. A newer WebKit (605.1.16,
+ * 606, …) is always treated as genuine, so the rule keeps working if Apple
+ * ever changes the reported version: it relies only on that version never
+ * going down. iPadOS in desktop mode reports a Macintosh user agent and is
+ * never matched.
+ */
+export function isForgedIosUserAgent(userAgent: string | undefined): boolean {
+  if (!userAgent || !IOS_DEVICE.test(userAgent)) return false;
+  const os = IOS_MAJOR.exec(userAgent);
+  const webkit = WEBKIT_MAJOR.exec(userAgent);
+  if (!os || !webkit) return false;
+  const osMajor = Number(os[1]);
+  const webkitMajor = Number(webkit[1]);
+  if (!Number.isFinite(osMajor) || !Number.isFinite(webkitMajor)) return false;
+  return osMajor >= 12 && webkitMajor < IOS_MIN_WEBKIT_MAJOR;
+}
 
 export function classifyBot(
   userAgent: string | undefined,
@@ -44,6 +82,7 @@ export function classifyBot(
   if (edgeIsBot === true) return { isBot: true, reason: 'edge' };
   if (method && NON_HUMAN_METHODS.has(method.toUpperCase())) return { isBot: true, reason: 'method' };
   if (!sdkRequest && isbot(userAgent ?? '')) return { isBot: true, reason: 'ua' };
+  if (!sdkRequest && isForgedIosUserAgent(userAgent)) return { isBot: true, reason: 'forged_ua' };
   if (!sdkRequest && isEmailScanner(userAgent, ip)) return { isBot: true, reason: 'email_scanner' };
   return { isBot: false, reason: null };
 }

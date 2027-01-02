@@ -1,6 +1,6 @@
 {
   "name": "@linkforty/core",
-  "version": "1.47.0",
+  "version": "1.48.1",
   "type": "module",
   "description": "Open-source deeplink management engine with device detection and analytics",
   "main": "dist/index.js",
@@ -39,8 +39,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch src/index.ts",
-    "migrate": "tsx src/scripts/migrate.ts",
+    "dev": "tsx watch examples/dev-server.ts",
+    "migrate": "tsx -r dotenv/config src/scripts/migrate.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

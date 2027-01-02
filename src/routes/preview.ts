@@ -1,6 +1,8 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { db } from '../lib/database.js';
 import { resolveLinkScope, bareCodeOrderBy, bareCodeScopeFilter } from '../lib/link-lookup.js';
+import { wantsHtml, type NotFoundContext, type NotFoundResolution, type NotFoundSettings } from '../lib/not-found-page.js';
+import { createNotFoundResponder } from '../lib/not-found-response.js';
 
 /**
  * User-agents that get the Open Graph preview page instead of a redirect.
@@ -184,17 +186,32 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (m) => map[m]);
 }
 
+export interface PreviewRouteOptions {
+  /**
+   * The instance's not-found page, or a URL to send browsers to, used when a
+   * preview URL names no active link and the host's organization has no
+   * `settings.notFound` of its own. Same shape as
+   * RedirectRouteOptions.notFoundDefaults; pass the same value to both.
+   */
+  notFoundDefaults?: NotFoundSettings;
+  /** Same contract as RedirectRouteOptions.notFound; called with reason `unknown`. */
+  notFound?: (
+    request: FastifyRequest,
+    context: NotFoundContext
+  ) => Promise<NotFoundResolution | null> | NotFoundResolution | null;
+}
+
 /**
  * The active link a preview URL names, resolved the same way as the redirect
- * (lib/link-lookup.ts).
+ * (lib/link-lookup.ts), and the organization the request's host belongs to.
  */
 async function findPreviewLink(
   request: FastifyRequest,
   shortCode: string,
   templateSlug?: string
-): Promise<any | null> {
+): Promise<{ link: Record<string, any> | null; scope: string | null }> {
   // An organization's host serves only that organization's links.
-  const scope = await resolveLinkScope(request);
+  const scope = (await resolveLinkScope(request)) ?? null;
 
   if (templateSlug) {
     const result = await db.query(
@@ -206,7 +223,7 @@ async function findPreviewLink(
       [shortCode, templateSlug]
     );
     const link = result.rows[0] ?? null;
-    return link && scope && link.organization_id !== scope ? null : link;
+    return { link: link && scope && link.organization_id !== scope ? null : link, scope };
   }
 
   const result = await db.query(
@@ -218,10 +235,17 @@ async function findPreviewLink(
      LIMIT 1`,
     scope ? [shortCode, scope] : [shortCode]
   );
-  return result.rows[0] ?? null;
+  return { link: result.rows[0] ?? null, scope };
 }
 
-export async function previewRoutes(fastify: FastifyInstance) {
+export async function previewRoutes(fastify: FastifyInstance, options: PreviewRouteOptions = {}) {
+  const sendNotFound = createNotFoundResponder({
+    query: (sql, params) => db.query(sql, params),
+    log: fastify.log,
+    defaults: options.notFoundDefaults,
+    hook: options.notFound,
+  });
+
   /**
    * GET /:shortCode/preview
    * Always return HTML preview page with Open Graph tags
@@ -234,10 +258,16 @@ export async function previewRoutes(fastify: FastifyInstance) {
       : 'https://link.forty';
 
     try {
-      const link = await findPreviewLink(request, shortCode);
+      const { link, scope } = await findPreviewLink(request, shortCode);
 
+      // A browser gets the same answer the redirect gives a code it can't serve:
+      // the not-found page, or the configured redirect. Other clients keep the
+      // plain-text body this route has always sent.
       if (!link) {
-        return reply.status(404).send('Link not found');
+        if (!wantsHtml(request.headers.accept)) {
+          return reply.status(404).send('Link not found');
+        }
+        return sendNotFound(request, reply, 'unknown', null, scope);
       }
 
       const shortUrl = `${baseUrl}/${shortCode}`;
@@ -284,7 +314,7 @@ export async function previewRoutes(fastify: FastifyInstance) {
     // If it's a social scraper, return OG preview HTML
     if (isSocialScraper(userAgent)) {
       try {
-        const link = await findPreviewLink(request, shortCode, templateSlug);
+        const { link } = await findPreviewLink(request, shortCode, templateSlug);
 
         if (link) {
           const shortUrl = templateSlug ? `${baseUrl}/${templateSlug}/${shortCode}` : `${baseUrl}/${shortCode}`;

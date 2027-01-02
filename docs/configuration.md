@@ -68,6 +68,18 @@ interface RedirectRouteOptions {
     Promise<NotFoundResolution | null> | NotFoundResolution | null;
 }
 
+interface PreviewRouteOptions {
+  // `/{shortCode}/preview` answers a browser on a code with no active link the
+  // way the redirect does, with the not-found page; other clients keep the
+  // plain-text 404.
+  // Same meaning as RedirectRouteOptions; pass the same values to both. The
+  // hook is called with reason "unknown". previewRoutes isn't registered by
+  // createServer(); a host registers it with fastify.register(previewRoutes, options).
+  notFoundDefaults?: NotFoundSettings;
+  notFound?: (request, context: { reason, link, scope }) =>
+    Promise<NotFoundResolution | null> | NotFoundResolution | null;
+}
+
 interface SdkRouteOptions {
   // Narrow the clicks an install can be attributed to. A server shared by
   // several apps resolves the installing app (from the SDK's `appToken`, say)
@@ -120,6 +132,12 @@ Options passed in code (such as `redirect.notFoundDefaults`) take precedence ove
 ## Running behind a reverse proxy
 
 When Core runs behind a reverse proxy, CDN, or load balancer, set `trustProxy` so the server uses the real client IP from `X-Forwarded-For` for redirect targeting, geo, attribution, and fingerprinting. Pass it when creating the server (e.g. `trustProxy: true` or a number of proxy hops) or set the `TRUST_PROXY` environment variable (e.g. `TRUST_PROXY=1`). Client-provided `ipAddress` in the SDK install request body is **not** used as the trusted IP; it is optional debug metadata only and must not be relied on for attribution.
+
+## Forged iOS user agents
+
+Every browser on iOS uses the system WebKit, and since iOS 11.3 all of them report `AppleWebKit/605.1.15` in their user agent: Safari, Chrome, Firefox and in-app browsers alike. A click whose user agent claims an iPhone, iPad or iPod on iOS 12 or later with an older WebKit was not sent by a real iOS browser, so it is recorded with `is_bot = true` and `bot_reason = 'forged_ua'`. This is always on and needs no configuration. SDK requests are never flagged by it.
+
+Only versions below 605 count. A newer WebKit version is always treated as genuine, so the rule keeps working if Apple changes the reported version. A flagged click is handled like any other bot click: the visitor is redirected as before, analytics leaves it out, and its non-reserved query parameters aren't stored.
 
 ## Email security scanner detection
 

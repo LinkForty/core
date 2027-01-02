@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { createServer, loadConfig, ConfigError } from '@linkforty/core';
 
 function getTrustProxy(): boolean | number | undefined {
@@ -52,7 +53,8 @@ async function start() {
     host: '0.0.0.0',
   });
 
-  console.log('LinkForty server running on http://localhost:3000');
+  const { port } = server.server.address() as AddressInfo;
+  console.log(`LinkForty server running on http://localhost:${port}`);
   console.log('');
   console.log('API Endpoints:');
   console.log('  POST   /api/links          - Create a new link');
@@ -67,4 +69,9 @@ async function start() {
   console.log('  GET    /:shortCode         - Redirect to target URL');
 }
 
-start().catch(console.error);
+// Open database and Redis connections keep the process alive, so a failed start
+// ends it explicitly.
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
