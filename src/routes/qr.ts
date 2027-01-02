@@ -54,8 +54,36 @@ export async function qrRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: 'Invalid format. Use "png" or "svg".' });
     }
 
-    // Build cache key (the override is part of it so one link can carry several codes)
-    const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${urlOverride || 'default'}`;
+    // Get link from database before the cache lookup, so a deleted or disabled
+    // link is a 404 even while its image is still cached
+    const result = await db.query(
+      'SELECT short_code, original_url FROM links WHERE id = $1 AND is_active = true',
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return reply.status(404).send({ error: 'Link not found' });
+    }
+
+    const link = result.rows[0];
+
+    let shortUrl: string;
+    if (urlOverride) {
+      if (!urlPointsAtLink(urlOverride, link.short_code)) {
+        return reply.status(400).send({ error: 'url must be an http(s) URL whose path ends in this link\'s short code' });
+      }
+      shortUrl = urlOverride;
+    } else {
+      // Build short URL using configured domain or request hostname
+      // Use SHORTLINK_DOMAIN env var for production deployments
+      const shortLinkDomain = process.env.SHORTLINK_DOMAIN || `${request.protocol}://${request.hostname}`;
+      shortUrl = link.short_code
+        ? `${shortLinkDomain}/${link.short_code}`
+        : link.original_url;
+    }
+
+    // Build cache key (the encoded address is part of it, so each host or override has its own image)
+    const cacheKey = `qr:${id}:${format}:${size}:${color}:${bgcolor}:${shortUrl}`;
 
     // Try to get from cache
     let cacheTimedOut = false;
@@ -98,33 +126,6 @@ export async function qrRoutes(fastify: FastifyInstance) {
         if (!write.ok && !write.timedOut) fastify.log.warn('Failed to cache QR code');
       });
     };
-
-    // Get link from database
-    const result = await db.query(
-      'SELECT short_code, original_url FROM links WHERE id = $1 AND is_active = true',
-      [id]
-    );
-
-    if (result.rows.length === 0) {
-      return reply.status(404).send({ error: 'Link not found' });
-    }
-
-    const link = result.rows[0];
-
-    let shortUrl: string;
-    if (urlOverride) {
-      if (!urlPointsAtLink(urlOverride, link.short_code)) {
-        return reply.status(400).send({ error: 'url must be an http(s) URL whose path ends in this link\'s short code' });
-      }
-      shortUrl = urlOverride;
-    } else {
-      // Build short URL using configured domain or request hostname
-      // Use SHORTLINK_DOMAIN env var for production deployments
-      const shortLinkDomain = process.env.SHORTLINK_DOMAIN || `${request.protocol}://${request.hostname}`;
-      shortUrl = link.short_code
-        ? `${shortLinkDomain}/${link.short_code}`
-        : link.original_url;
-    }
 
     try {
       // QR code options
