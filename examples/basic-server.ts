@@ -58,12 +58,12 @@ async function start() {
   console.log('');
   console.log('API Endpoints:');
   console.log('  POST   /api/links          - Create a new link');
-  console.log('  GET    /api/links          - List all links (requires ?userId=xxx)');
-  console.log('  GET    /api/links/:id      - Get a specific link (requires ?userId=xxx)');
-  console.log('  PUT    /api/links/:id      - Update a link (requires ?userId=xxx)');
-  console.log('  DELETE /api/links/:id      - Delete a link (requires ?userId=xxx)');
-  console.log('  GET    /api/analytics/overview - Get analytics overview (requires ?userId=xxx)');
-  console.log('  GET    /api/analytics/links/:linkId - Get link analytics (requires ?userId=xxx)');
+  console.log('  GET    /api/links          - List all links (optional ?userId=<uuid>)');
+  console.log('  GET    /api/links/:id      - Get a specific link (optional ?userId=<uuid>)');
+  console.log('  PUT    /api/links/:id      - Update a link (optional ?userId=<uuid>)');
+  console.log('  DELETE /api/links/:id      - Delete a link (optional ?userId=<uuid>)');
+  console.log('  GET    /api/analytics/overview - Get analytics overview (optional ?userId=<uuid>)');
+  console.log('  GET    /api/analytics/links/:linkId - Get link analytics (optional ?userId=<uuid>)');
   console.log('');
   console.log('Public Endpoint:');
   console.log('  GET    /:shortCode         - Redirect to target URL');
