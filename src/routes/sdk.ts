@@ -892,6 +892,7 @@ export async function sdkRoutes(fastify: FastifyInstance, options: SdkRouteOptio
               longitude,
               timezone,
               referrer,
+              isBot,
             };
 
             await triggerWebhooks(

@@ -249,6 +249,7 @@ export async function webhookRoutes(fastify: FastifyInstance) {
         deviceType: 'web',
         platform: 'test',
         countryCode: 'US',
+        isBot: false,
       },
     };
 

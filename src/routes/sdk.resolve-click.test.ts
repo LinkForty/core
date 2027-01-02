@@ -12,11 +12,25 @@ import { subscribeToClickEvents, type ClickEventData } from '../lib/event-emitte
 
 const LINK_ID = '00000000-0000-0000-0000-0000000000aa';
 
+const WEBHOOK = {
+  id: 'wh-1',
+  user_id: null,
+  name: 'Receiver',
+  url: 'https://hooks.example/clicks',
+  secret: 'test-secret',
+  events: ['click_event'],
+  is_active: true,
+  retry_count: 1,
+  timeout_ms: 5000,
+  headers: {},
+};
+
 function mockDb(utmParameters: Record<string, string> | null = null) {
   query.mockReset();
   query.mockImplementation(async (sql: string) => {
     if (/information_schema\.columns/i.test(sql)) return { rows: [{ x: 1 }], rowCount: 1 };
     if (/INSERT INTO click_events/i.test(sql)) return { rows: [{ id: 'click-1' }], rowCount: 1 };
+    if (/INNER JOIN webhooks/i.test(sql)) return { rows: [WEBHOOK], rowCount: 1 };
     if (/FROM links/i.test(sql)) {
       return {
         rows: [{
@@ -59,9 +73,14 @@ async function storedUtms() {
   return { source: params[12], medium: params[13], campaign: params[14] };
 }
 
+const fetchMock = vi.fn();
+
 let app: FastifyInstance;
 
 beforeEach(async () => {
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async () => new Response('ok'));
+  vi.stubGlobal('fetch', fetchMock);
   mockDb();
   app = Fastify();
   await app.register(sdkRoutes);
@@ -69,8 +88,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await new Promise((r) => setImmediate(r));
+  // The click is recorded after the response; its delivery is the last step.
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
   await app.close();
+  vi.unstubAllGlobals();
 });
 
 describe('SDK resolve click classification', () => {
@@ -146,5 +167,25 @@ describe('SDK resolve opened_app', () => {
     } finally {
       unsubscribe();
     }
+  });
+});
+
+describe('SDK resolve click webhook', () => {
+  it.each([
+    ['an SDK request', { 'x-linkforty-sdk': 'android/1.9.0' }, false],
+    ['the same request without the SDK header', {}, true],
+  ])('delivers the stored bot flag for %s', async (_name, headers, isBot) => {
+    await app.inject({
+      method: 'GET',
+      url: '/api/sdk/v1/resolve/abc123',
+      headers: { 'user-agent': 'okhttp/4.12.0', ...headers },
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.event).toBe('click_event');
+    expect(payload.data.id).toBe('click-1');
+    expect(payload.data.isBot).toBe(isBot);
+    expect(payload.data.isBot).toBe((await storedClick()).isBot);
   });
 });

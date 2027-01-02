@@ -846,6 +846,7 @@ export async function redirectRoutes(
               utmMedium,
               utmCampaign,
               referrer,
+              isBot,
             };
 
             await triggerWebhooks(
