@@ -4,7 +4,7 @@ import { db } from '../lib/database.js';
 import { resolveLinkScope, bareCodeOrderBy, bareCodeScopeFilter, linkCacheKey, isCacheableResolution } from '../lib/link-lookup.js';
 import { withDeadline } from '../lib/redis-deadline.js';
 import { getClientIp } from '../lib/client-ip.js';
-import { parseUserAgent, getLocationFromIP, buildRedirectUrl, detectDevice, resolveClickUtms, extractLinkParams } from '../lib/utils.js';
+import { parseUserAgent, getLocationFromIP, buildRedirectUrl, detectDevice, resolveClickUtms, clickEventUtms, extractLinkParams } from '../lib/utils.js';
 import { INSTALL_REFERRER_CLICK_KEY, storeFingerprintForClick, type FingerprintData } from '../lib/fingerprint.js';
 import { emitClickEvent } from '../lib/event-emitter.js';
 import { classifyBot, edgeBotSignal } from '../lib/bot-detection.js';
@@ -812,7 +812,7 @@ export async function redirectRoutes(
           redirectUrl: finalRedirectUrl,
           redirectReason,
           targetingMatched: true, // If we got here, targeting matched
-          utmParameters: link.utm_parameters || undefined,
+          utmParameters: clickEventUtms(link.utm_parameters, { utmSource, utmMedium, utmCampaign }),
           referer: referrer || undefined,
           language: fpLanguage,
           linkParams: Object.keys(linkParams).length > 0 ? linkParams : undefined,

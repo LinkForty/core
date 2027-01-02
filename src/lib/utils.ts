@@ -161,6 +161,15 @@ function nonEmptyString(value: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/** A link's `utm_parameters` when it is an object. It is raw JSONB, so it can also be null, an array or a scalar. */
+function configuredUtms(
+  linkUtmParameters: Record<string, string> | null | undefined
+): Record<string, string> | undefined {
+  return linkUtmParameters && typeof linkUtmParameters === 'object' && !Array.isArray(linkUtmParameters)
+    ? linkUtmParameters
+    : undefined;
+}
+
 /**
  * Resolve the UTM values to persist on a click row.
  *
@@ -189,12 +198,7 @@ export function resolveClickUtms(
   query: Record<string, string | undefined> | undefined,
   linkUtmParameters: Record<string, string> | null | undefined
 ): { utmSource?: string; utmMedium?: string; utmCampaign?: string } {
-  // `utm_parameters` is raw JSONB — guard against null, arrays and scalars
-  // before indexing into it.
-  const configured =
-    linkUtmParameters && typeof linkUtmParameters === 'object' && !Array.isArray(linkUtmParameters)
-      ? linkUtmParameters
-      : undefined;
+  const configured = configuredUtms(linkUtmParameters);
 
   const pick = (key: ClickUtmKey): string | undefined =>
     nonEmptyString(query?.[`utm_${key}`]) ?? nonEmptyString(configured?.[key]);
@@ -204,6 +208,36 @@ export function resolveClickUtms(
     utmMedium: pick('medium'),
     utmCampaign: pick('campaign'),
   };
+}
+
+/**
+ * The UTMs a click event carries: the link's own, with source, medium and
+ * campaign exactly as `resolveClickUtms` resolved them for the click row, and
+ * left out when they resolved to nothing. `term`, `content` and any other key
+ * stay as the link has them.
+ *
+ * Returns a new object, because the redirect URL is built from the link's.
+ * `undefined` when the link has no UTM object and nothing resolved.
+ */
+export function clickEventUtms(
+  linkUtmParameters: Record<string, string> | null | undefined,
+  { utmSource, utmMedium, utmCampaign }: ReturnType<typeof resolveClickUtms>
+): Record<string, string> | undefined {
+  const configured = configuredUtms(linkUtmParameters);
+  if (!configured && !utmSource && !utmMedium && !utmCampaign) return undefined;
+
+  const utms = { ...configured };
+  const resolved: Record<ClickUtmKey, string | undefined> = {
+    source: utmSource,
+    medium: utmMedium,
+    campaign: utmCampaign,
+  };
+  for (const key of CLICK_UTM_KEYS) {
+    const value = resolved[key];
+    if (value === undefined) delete utms[key];
+    else utms[key] = value;
+  }
+  return utms;
 }
 
 /**

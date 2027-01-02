@@ -120,6 +120,20 @@ describe('SDK resolve click UTMs', () => {
 
     expect(await storedUtms()).toEqual({ source: null, medium: null, campaign: null });
   });
+
+  it('announces the click with the UTMs it stored', async () => {
+    mockDb({ source: 'web', campaign: 'spring', term: 'shoes' });
+    const events: ClickEventData[] = [];
+    const unsubscribe = subscribeToClickEvents((e) => events.push(e));
+    try {
+      await app.inject({ method: 'GET', url: '/api/sdk/v1/resolve/utm004?utm_source=email', headers: SDK_HEADERS });
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+      expect(events[0].utmParameters).toStrictEqual({ source: 'email', campaign: 'spring', term: 'shoes' });
+      expect(await storedUtms()).toEqual({ source: 'email', medium: null, campaign: 'spring' });
+    } finally {
+      unsubscribe();
+    }
+  });
 });
 
 describe('SDK resolve opened_app', () => {

@@ -46,15 +46,17 @@ const ROW = {
   append_click_id: false,
 };
 
+let row: Record<string, unknown>;
 let app: FastifyInstance;
 let events: ClickEventData[];
 let unsubscribe: () => void;
 
 beforeEach(async () => {
+  row = ROW;
   query.mockReset();
   query.mockImplementation(async (sql: string) => {
     if (/information_schema\.columns/i.test(sql)) return { rows: [{ '?column?': 1 }], rowCount: 1 };
-    if (/FROM links l/i.test(sql) && !/INNER JOIN webhooks/i.test(sql)) return { rows: [ROW], rowCount: 1 };
+    if (/FROM links l/i.test(sql) && !/INNER JOIN webhooks/i.test(sql)) return { rows: [row], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   });
   events = [];
@@ -96,5 +98,39 @@ describe('click events', () => {
     await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events[0]).toMatchObject({ isBot: true, organizationId: ROW.organization_id });
     expect(events[0].linkParams).toBeUndefined();
+  });
+
+  describe('UTMs', () => {
+    const LINK_UTMS = { source: 'web', campaign: 'spring', term: 'shoes' };
+
+    /** Redirects a link with these stored UTMs and returns the response, once its event has arrived. */
+    async function click(utmParameters: Record<string, string> | null, queryString = '') {
+      row = { ...ROW, utm_parameters: utmParameters };
+      const res = await app.inject({ method: 'GET', url: `/abc123${queryString}`, headers: { 'user-agent': DESKTOP_UA } });
+      await vi.waitFor(() => expect(events).toHaveLength(1));
+      return res;
+    }
+
+    it('carry the source of the tapped URL, as the row stores it', async () => {
+      const res = await click(LINK_UTMS, '?utm_source=email');
+
+      expect(events[0].utmParameters).toStrictEqual({ source: 'email', campaign: 'spring', term: 'shoes' });
+      const insert = query.mock.calls.find(([sql]) => /INSERT INTO click_events/i.test(sql));
+      // utm_source, utm_medium, utm_campaign
+      expect((insert?.[1] as unknown[]).slice(13, 16)).toEqual(['email', undefined, 'spring']);
+      // The redirect URL is built from the link's own UTMs.
+      const redirectUrl = 'https://example.com/landing?utm_source=web&utm_campaign=spring&utm_term=shoes';
+      expect(res.headers.location).toBe(redirectUrl);
+      expect(events[0].redirectUrl).toBe(redirectUrl);
+    });
+
+    it.each([
+      ['the link values', LINK_UTMS, LINK_UTMS],
+      ['an empty object', {}, {}],
+      ['nothing', null, undefined],
+    ])('carry %s when the URL has none', async (_label, stored, expected) => {
+      await click(stored);
+      expect(events[0].utmParameters).toStrictEqual(expected);
+    });
   });
 });
