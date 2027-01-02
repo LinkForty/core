@@ -44,7 +44,7 @@ cp .env.example .env
 `npm run migrate` and `npm run dev` read `.env`. A variable already set in your shell takes precedence.
 
 - **`DATABASE_URL`**: keep `?sslmode=disable` for a local PostgreSQL without SSL. `.env.example` sets `NODE_ENV=production`, which turns on SSL for the database connection unless the URL disables it.
-- **`REDIS_URL`**: Redis is optional for `npm run dev`. To run without it, remove the `REDIS_URL` line from `.env` or comment it out. The server doesn't start when `REDIS_URL` is set and Redis isn't running.
+- **`REDIS_URL`**: Redis is optional for `npm run dev`. To run without it, remove the `REDIS_URL` line from `.env` or comment it out. When `REDIS_URL` is set and Redis isn't running, the server logs a warning and runs without the cache until Redis is available.
 
 For self-hosted deployments behind a reverse proxy, set `TRUST_PROXY=1` (or the number of proxy hops) so client IP is taken from `X-Forwarded-For`. Client-provided `ipAddress` in the SDK install body is not used as the trusted IP (debug metadata only).
 

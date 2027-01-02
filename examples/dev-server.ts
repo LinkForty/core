@@ -38,7 +38,6 @@ async function start() {
     database: {
       url: process.env.DATABASE_URL || 'postgresql://postgres:password@localhost:5432/linkforty',
     },
-    // Only when set: the server doesn't start if it is given a Redis it can't reach.
     redis: process.env.REDIS_URL ? { url: process.env.REDIS_URL } : undefined,
     cors: {
       origin: process.env.CORS_ORIGIN || '*',

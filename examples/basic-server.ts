@@ -36,9 +36,7 @@ async function start() {
     database: {
       url: process.env.DATABASE_URL || 'postgresql://postgres:password@localhost:5432/linkforty',
     },
-    redis: {
-      url: process.env.REDIS_URL || 'redis://localhost:6379',
-    },
+    redis: process.env.REDIS_URL ? { url: process.env.REDIS_URL } : undefined,
     cors: {
       origin: process.env.CORS_ORIGIN || '*',
     },

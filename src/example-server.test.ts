@@ -6,10 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 
 const listen = vi.fn();
+const createServer = vi.fn();
 
 vi.mock('@linkforty/core', () => ({
   // The example reads the bound port from server.address() once listen resolves.
-  createServer: async () => ({ listen, server: { address: () => ({ port: 3000 }) } }),
+  createServer: async (options: unknown) => {
+    createServer(options);
+    return { listen, server: { address: () => ({ port: 3000 }) } };
+  },
   loadConfig: () => ({ config: {} }),
   ConfigError: class ConfigError extends Error {},
 }));
@@ -20,6 +24,7 @@ const examplePath = '../examples/basic-server.ts';
 describe('example server', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
@@ -44,5 +49,18 @@ describe('example server', () => {
 
     await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.stringContaining('server running')));
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: 'uses Redis when REDIS_URL is set', value: 'redis://cache:6379', redis: { url: 'redis://cache:6379' } },
+    { name: 'runs without Redis when REDIS_URL is empty', value: '', redis: undefined },
+  ])('$name', async ({ value, redis }) => {
+    vi.stubEnv('REDIS_URL', value);
+    listen.mockResolvedValueOnce('http://0.0.0.0:3000');
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await import(examplePath);
+
+    await vi.waitFor(() => expect(createServer).toHaveBeenLastCalledWith(expect.objectContaining({ redis })));
   });
 });
