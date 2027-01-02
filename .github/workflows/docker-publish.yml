@@ -153,7 +153,7 @@ jobs:
           timeout=60
           elapsed=0
           while [ $elapsed -lt $timeout ]; do
-            if docker compose -f docker-compose.test.yml ps | grep linkforty | grep -q "healthy"; then
+            if docker compose -f docker-compose.test.yml ps | grep linkforty | grep -qF "(healthy)"; then
               echo "Service is healthy!"
               break
             fi
