@@ -107,7 +107,7 @@ docker run -d \
 ```
 
 **Features:**
-- Pre-built multi-architecture images (AMD64 + ARM64)
+- Pre-built `linux/amd64` image (on ARM64, see [Architecture](DOCKER.md#architecture))
 - Automatic updates with version tags
 - Non-root user for security
 - Built-in health checks
