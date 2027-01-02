@@ -192,10 +192,15 @@ export interface AnalyticsData {
 // Webhook types
 
 /**
+ * Every event type a webhook can subscribe to.
+ */
+export const WEBHOOK_EVENTS = ['click_event', 'install_event', 'conversion_event', 'sdk_event'] as const;
+
+/**
  * Discriminated event type sent in webhook payloads.
  * Consumers should filter webhooks by subscribing to specific event types.
  */
-export type WebhookEvent = 'click_event' | 'install_event' | 'conversion_event' | 'sdk_event';
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
 /**
  * A registered webhook endpoint that receives event notifications from LinkForty.

@@ -2,9 +2,9 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../lib/database.js';
 import { generateWebhookSecret } from '../lib/webhook.js';
-import type { Webhook, WebhookEvent } from '../types/index.js';
+import { WEBHOOK_EVENTS, type Webhook, type WebhookEvent } from '../types/index.js';
 
-const webhookEventSchema = z.enum(['click_event', 'install_event', 'conversion_event']);
+const webhookEventSchema = z.enum(WEBHOOK_EVENTS);
 
 const createWebhookSchema = z.object({
   userId: z.string().uuid().optional(),
