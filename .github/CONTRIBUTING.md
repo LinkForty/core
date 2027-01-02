@@ -88,7 +88,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) for automate
 - **test**: Adding or updating tests
 - **chore**: Maintenance tasks, dependency updates
 - **ci**: CI/CD configuration changes
-- **BREAKING CHANGE**: In footer triggers MAJOR version bump
+- **BREAKING CHANGE**: `!` before the colon (`feat!:`) or a `BREAKING CHANGE:` footer triggers MAJOR version bump
 
 ### Examples
 
