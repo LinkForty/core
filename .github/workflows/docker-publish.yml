@@ -85,7 +85,8 @@ jobs:
           provenance: true
 
       - name: Image digest
-        run: echo ${{ steps.meta.outputs.digest }}
+        if: github.event_name != 'pull_request'
+        run: echo "${{ steps.build-and-push.outputs.digest }}"
 
   test-docker-image:
     needs: build-and-push
