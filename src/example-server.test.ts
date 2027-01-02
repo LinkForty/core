@@ -9,7 +9,7 @@ const listen = vi.fn();
 
 vi.mock('@linkforty/core', () => ({
   // The example reads the bound port from server.address() once listen resolves.
-  createServer: async () => ({ listen, server: { address: () => ({ port: 3000 }) } }),
+  createServer: async () => ({ listen, server: { address: () => ({ port: 4321 }) } }),
   loadConfig: () => ({ config: {} }),
   ConfigError: class ConfigError extends Error {},
 }));
@@ -42,7 +42,7 @@ describe('example server', () => {
 
     await import(examplePath);
 
-    await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.stringContaining('server running')));
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.stringContaining('server running on http://localhost:4321')));
     expect(exit).not.toHaveBeenCalled();
   });
 });
